@@ -1,72 +1,134 @@
+"use client";
 import Link from "next/link";
-import { ArrowLeft, Copy, ExternalLink } from "lucide-react";
+import { ArrowLeft, Copy, Check, Pencil } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { formatPrice, timeAgo } from "@/lib/utils";
+import { useState, useEffect, use } from "react";
+import { useRouter } from "next/navigation";
 
-const STORE_ITEMS = [
-  {
-    id: 1,
-    title: "Pressed flower pillar candle",
-    price: 480,
-    category: "Cottagecore",
-    emoji: "🕯️",
-    bg: "#FFF4EE",
-    listedAt: "2026-01-15",
-    isFresh: true,
-  },
-  {
-    id: 2,
-    title: "Dried pampas grass bouquet",
-    price: 430,
-    category: "Cottagecore",
-    emoji: "🌾",
-    bg: "#FBF5EC",
-    listedAt: "2026-01-20",
-    isFresh: true,
-  },
-  {
-    id: 3,
-    title: "Pressed sunflower bookmarks",
-    price: 140,
-    category: "Cottagecore",
-    emoji: "🌻",
-    bg: "#FEF9E0",
-    listedAt: "2026-02-20",
-    isFresh: true,
-  },
-  {
-    id: 4,
-    title: "Shell wind chime",
-    price: 560,
-    category: "Coastal",
-    emoji: "🌊",
-    bg: "#E8F4FB",
-    listedAt: "2026-02-08",
-    isFresh: true,
-  },
-  {
-    id: 5,
-    title: "Sakura phone charm",
-    price: 220,
-    category: "Kawaii",
-    emoji: "🌸",
-    bg: "#FDF0ED",
-    listedAt: "2026-02-01",
-    isFresh: true,
-  },
-  {
-    id: 6,
-    title: "Botanical print A4 framed",
-    price: 640,
-    category: "Art",
-    emoji: "🎨",
-    bg: "#FEF0E8",
-    listedAt: "2026-01-10",
-    isFresh: true,
-  },
-];
+export default function StorePage({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}) {
+  const { handle: rawHandle } = use(params);
+  const handle = (rawHandle ?? "").replace("@", "").toLowerCase().trim();
+  const router = useRouter();
+  const [store, setStore] = useState<any>(null);
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [deliveredCount, setDeliveredCount] = useState(0);
 
-export default function StorePage({ params }: { params: { handle: string } }) {
-  const handle = params.handle;
+  useEffect(() => {
+    async function load() {
+      try {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("*, stores(name, bio, avatar_url, handle)")
+          .eq("handle", handle)
+          .single();
+        if (profileError) {
+          console.error("Profile fetch error:", profileError.message);
+        }
+
+        if (profile) {
+          // Merge stores table data on top of profile
+          const storeData = Array.isArray(profile.stores)
+            ? profile.stores[0]
+            : profile.stores;
+          setStore({
+            ...profile,
+            name: storeData?.name || profile.name,
+            bio: storeData?.bio || profile.bio,
+            avatar_url: storeData?.avatar_url || profile.avatar_url,
+          });
+          const { data: storeItems, error: itemsError } = await supabase
+            .from("items")
+            .select("*")
+            .eq("seller_id", profile.id)
+            .eq("is_removed", false)
+            .order("listed_at", { ascending: false });
+
+          if (itemsError) {
+            console.error("Items fetch error:", itemsError.message);
+          }
+          setItems(storeItems || []);
+          const { data: ordersData } = await supabase
+            .from("orders")
+            .select("id")
+            .eq("seller_id", profile.id)
+            .eq("status", "delivered");
+          setDeliveredCount(ordersData?.length || 0);
+
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user && user.id === profile.id) setIsOwner(true);
+        }
+      } catch (err) {
+        console.error("Store load crash:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [handle]);
+
+  function copyLink() {
+    navigator.clipboard?.writeText(`ritzz.app/store/@${handle}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  if (!handle || handle.trim() === "") {
+    return (
+      <div style={{ padding: 40, textAlign: "center", color: "#7A8FA3" }}>
+        Invalid store URL
+      </div>
+    );
+  }
+
+  if (loading)
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "DM Sans, sans-serif",
+          color: "#7A8FA3",
+        }}
+      >
+        Loading store…
+      </div>
+    );
+
+  if (!store)
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "DM Sans, sans-serif",
+          gap: "12px",
+        }}
+      >
+        <div style={{ fontSize: "40px" }}>🌸</div>
+        <p style={{ color: "#2B4C6D", fontWeight: 600 }}>Store not found</p>
+        <Link href="/" style={{ color: "#4173B0", fontSize: "13px" }}>
+          ← Back to home
+        </Link>
+      </div>
+    );
+
+  const initials = store.name?.[0]?.toUpperCase() || "S";
 
   return (
     <div
@@ -74,9 +136,10 @@ export default function StorePage({ params }: { params: { handle: string } }) {
         minHeight: "100vh",
         background: "#F9FAFB",
         fontFamily: "DM Sans, sans-serif",
+        paddingBottom: "80px",
       }}
     >
-      {/* Header */}
+      {/* Top navbar */}
       <div
         style={{
           background: "#fff",
@@ -118,14 +181,34 @@ export default function StorePage({ params }: { params: { handle: string } }) {
         >
           Rit<span style={{ color: "#4173B0" }}>zz</span>
         </span>
+        {isOwner && (
+          <Link
+            href="/store-settings"
+            style={{
+              marginLeft: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "7px 14px",
+              borderRadius: "20px",
+              background: "#EEF4FB",
+              border: "1px solid #B5D4F4",
+              color: "#0C447C",
+              fontSize: "12px",
+              fontWeight: 600,
+              textDecoration: "none",
+            }}
+          >
+            <Pencil size={12} /> Edit store
+          </Link>
+        )}
       </div>
 
-      {/* Store header */}
+      {/* Store hero */}
       <div
         style={{
-          background: "#2B4C6D",
-          padding: "32px 20px",
-          textAlign: "center",
+          background: "linear-gradient(160deg, #2B4C6D 0%, #3562a0 100%)",
+          padding: "28px 20px 24px",
           position: "relative",
           overflow: "hidden",
         }}
@@ -133,68 +216,106 @@ export default function StorePage({ params }: { params: { handle: string } }) {
         <div
           style={{
             position: "absolute",
-            right: "-40px",
-            top: "-40px",
-            width: "180px",
-            height: "180px",
+            right: "-30px",
+            top: "-30px",
+            width: "160px",
+            height: "160px",
             borderRadius: "50%",
-            background: "rgba(255,255,255,0.05)",
+            background: "rgba(255,255,255,0.04)",
           }}
         />
+
+        {/* Avatar */}
         <div
           style={{
             width: "72px",
             height: "72px",
             borderRadius: "50%",
-            background: "#fdf0ed",
-            border: "3px solid #C3D7EA",
+            background: "#EB8861",
+            border: "3px solid rgba(255,255,255,0.3)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: "32px",
-            margin: "0 auto 12px",
+            fontSize: "28px",
+            fontWeight: 700,
+            color: "#fff",
+            marginBottom: "12px",
           }}
         >
-          🌸
+          {store.avatar_url ? (
+            <img
+              src={store.avatar_url}
+              alt=""
+              style={{
+                width: "100%",
+                height: "100%",
+                borderRadius: "50%",
+                objectFit: "cover",
+              }}
+            />
+          ) : (
+            initials
+          )}
         </div>
+
+        {/* Name + handle */}
         <h1
           style={{
             fontFamily: "'Cormorant Garamond', serif",
             fontStyle: "italic",
             fontWeight: 700,
-            fontSize: "28px",
+            fontSize: "26px",
             color: "#fff",
             margin: "0 0 4px",
           }}
         >
-          @{handle}
+          {store.name || `@${handle}`}
         </h1>
-        <p style={{ color: "#C3D7EA", fontSize: "13px", margin: "0 0 16px" }}>
-          Curated aesthetic finds · 6 listings
+        <p
+          style={{
+            color: "rgba(195,215,234,0.8)",
+            fontSize: "12px",
+            margin: "0 0 8px",
+          }}
+        >
+          @{handle}
         </p>
+        {store.bio && (
+          <p
+            style={{
+              color: "rgba(255,255,255,0.75)",
+              fontSize: "13px",
+              lineHeight: 1.6,
+              margin: "0 0 16px",
+              maxWidth: "340px",
+            }}
+          >
+            {store.bio}
+          </p>
+        )}
 
-        {/* Store link */}
+        {/* Store link row */}
         <div
           style={{
-            background: "rgba(255,255,255,0.1)",
-            borderRadius: "12px",
-            padding: "10px 16px",
             display: "inline-flex",
             alignItems: "center",
             gap: "10px",
-            maxWidth: "320px",
+            background: "rgba(255,255,255,0.1)",
+            borderRadius: "10px",
+            padding: "8px 14px",
           }}
         >
-          <span style={{ fontSize: "12px", color: "#C3D7EA", flex: 1 }}>
+          <span style={{ fontSize: "12px", color: "#C3D7EA" }}>
             ritzz.app/store/@{handle}
           </span>
           <button
+            onClick={copyLink}
             style={{
               background: "#EDCE7A",
               color: "#2B4C6D",
               border: "none",
-              borderRadius: "8px",
-              padding: "5px 12px",
+              borderRadius: "7px",
+              padding: "4px 10px",
               fontSize: "11px",
               fontWeight: 700,
               cursor: "pointer",
@@ -203,12 +324,13 @@ export default function StorePage({ params }: { params: { handle: string } }) {
               gap: "4px",
             }}
           >
-            <Copy size={11} /> Copy
+            {copied ? <Check size={10} /> : <Copy size={10} />}
+            {copied ? "Copied!" : "Copy"}
           </button>
         </div>
       </div>
 
-      {/* Stats */}
+      {/* Stats — Listings · Sales · Rating · Followers */}
       <div
         style={{
           display: "flex",
@@ -217,26 +339,36 @@ export default function StorePage({ params }: { params: { handle: string } }) {
         }}
       >
         {[
-          ["6", "Listings"],
-          ["124", "Followers"],
-          ["98%", "Fresh items"],
-        ].map(([n, l]) => (
+          [String(items.length), "Listings"],
+          [String(deliveredCount), isOwner ? "Orders" : "Sales"],
+          ["4.9★", "Rating"],
+          ["0", "Followers"],
+        ].map(([n, l], i, arr) => (
           <div
             key={l}
+            onClick={() => {
+              if (isOwner && l === "Orders") router.push("/orders");
+            }}
             style={{
               flex: 1,
-              padding: "16px",
+              padding: "14px 8px",
               textAlign: "center",
-              borderRight: "1px solid #F3F4F6",
+              borderRight: i < arr.length - 1 ? "1px solid #F3F4F6" : "none",
+              cursor: isOwner && l === "Orders" ? "pointer" : "default",
             }}
           >
             <div
-              style={{ fontSize: "20px", fontWeight: 700, color: "#2B4C6D" }}
+              style={{ fontSize: "18px", fontWeight: 700, color: "#2B4C6D" }}
             >
               {n}
             </div>
             <div
-              style={{ fontSize: "11px", color: "#7A8FA3", marginTop: "2px" }}
+              style={{
+                fontSize: "10px",
+                color: isOwner && l === "Orders" ? "#4173B0" : "#7A8FA3",
+                marginTop: "2px",
+                fontWeight: isOwner && l === "Orders" ? 600 : 400,
+              }}
             >
               {l}
             </div>
@@ -244,106 +376,267 @@ export default function StorePage({ params }: { params: { handle: string } }) {
         ))}
       </div>
 
-      {/* Items grid */}
-      <div style={{ padding: "20px", maxWidth: "960px", margin: "0 auto" }}>
+      {/* Follow button — only shown to non-owners */}
+      {!isOwner && (
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            gap: "14px",
+            padding: "14px 16px",
+            background: "#fff",
+            borderBottom: "1px solid #F3F4F6",
           }}
         >
-          {STORE_ITEMS.map((item) => (
-            <div
-              key={item.id}
+          <button
+            onClick={() => setFollowing(!following)}
+            style={{
+              width: "100%",
+              padding: "12px",
+              borderRadius: "12px",
+              border: following ? "1.5px solid #4173B0" : "1.5px solid #4173B0",
+              background: following ? "#EEF4FB" : "transparent",
+              color: "#4173B0",
+              fontSize: "14px",
+              fontWeight: 600,
+              cursor: "pointer",
+              fontFamily: "DM Sans, sans-serif",
+              transition: "all 0.18s",
+            }}
+          >
+            {following ? "✓ Following" : "+ Follow store"}
+          </button>
+        </div>
+      )}
+
+      {/* Listings */}
+      <div style={{ padding: "16px 16px 0" }}>
+        <div
+          style={{
+            fontFamily: "'Cormorant Garamond', serif",
+            fontStyle: "italic",
+            fontWeight: 700,
+            fontSize: "22px",
+            color: "#2B4C6D",
+            marginBottom: "14px",
+          }}
+        >
+          All listings
+        </div>
+
+        {items.length === 0 ? (
+          <div style={{ textAlign: "center", padding: "40px 0" }}>
+            <div style={{ fontSize: "40px", marginBottom: "10px" }}>📦</div>
+            <p
               style={{
-                background: "#fff",
-                borderRadius: "16px",
-                overflow: "hidden",
-                border: "0.5px solid rgba(43,76,109,0.07)",
-                cursor: "pointer",
+                fontSize: "14px",
+                color: "#2B4C6D",
+                fontWeight: 600,
+                marginBottom: "6px",
               }}
             >
-              <div
+              No listings yet
+            </p>
+            {isOwner && (
+              <Link
+                href="/sell"
                 style={{
-                  background: item.bg,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  aspectRatio: "1/1",
-                  fontSize: "52px",
+                  color: "#4173B0",
+                  fontSize: "13px",
+                  textDecoration: "none",
+                  fontWeight: 600,
                 }}
               >
-                {item.emoji}
-              </div>
-              <div style={{ padding: "10px 12px 12px" }}>
-                <span
-                  style={{
-                    fontSize: "9px",
-                    fontWeight: 700,
-                    letterSpacing: "0.8px",
-                    textTransform: "uppercase",
-                    color: "#4173B0",
-                    background: "rgba(65,115,176,0.09)",
-                    borderRadius: "5px",
-                    padding: "2px 7px",
-                    display: "inline-block",
-                    marginBottom: "5px",
-                  }}
-                >
-                  {item.category}
-                </span>
-                <p
-                  style={{
-                    fontSize: "12.5px",
-                    fontWeight: 500,
-                    color: "#2B4C6D",
-                    lineHeight: 1.4,
-                    marginBottom: "6px",
-                  }}
-                >
-                  {item.title}
-                </p>
+                + List your first item →
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, 1fr)",
+              gap: "12px",
+            }}
+          >
+            {items.map((item: any) => (
+              <Link
+                key={item.id}
+                href={`/item/${item.id}`}
+                style={{ textDecoration: "none" }}
+              >
                 <div
                   style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
+                    background: "#fff",
+                    borderRadius: "16px",
+                    overflow: "hidden",
+                    border: "0.5px solid rgba(43,76,109,0.07)",
+                    cursor: "pointer",
+                    transition: "transform 0.18s, box-shadow 0.18s",
+                  }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLElement).style.transform =
+                      "translateY(-2px)";
+                    (e.currentTarget as HTMLElement).style.boxShadow =
+                      "0 4px 16px rgba(43,76,109,0.10)";
+                  }}
+                  onMouseLeave={(e) => {
+                    (e.currentTarget as HTMLElement).style.transform = "";
+                    (e.currentTarget as HTMLElement).style.boxShadow = "";
                   }}
                 >
-                  <span
+                  {/* Image */}
+                  <div
                     style={{
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      color: "#2B4C6D",
+                      width: "100%",
+                      aspectRatio: "1",
+                      background: "#F3F4F6",
+                      overflow: "hidden",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      position: "relative",
                     }}
                   >
-                    {formatPrice(item.price)}
-                  </span>
-                  <span style={{ fontSize: "10px", color: "#7A8FA3" }}>
-                    {timeAgo(item.listedAt)}
-                  </span>
+                    {item.images?.[0] ? (
+                      <img
+                        src={item.images[0]}
+                        alt={item.title}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          opacity: item.is_sold ? 0.5 : 1,
+                        }}
+                      />
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: "40px",
+                          opacity: item.is_sold ? 0.5 : 1,
+                        }}
+                      >
+                        📦
+                      </span>
+                    )}
+                    {item.is_sold && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            background: "rgba(220,38,38,0.85)",
+                            color: "#fff",
+                            fontWeight: 700,
+                            fontSize: "12px",
+                            padding: "5px 12px",
+                            borderRadius: "20px",
+                            letterSpacing: "0.5px",
+                          }}
+                        >
+                          SOLD
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div style={{ padding: "10px 12px 12px" }}>
+                    {item.category && (
+                      <span
+                        style={{
+                          fontSize: "9px",
+                          fontWeight: 700,
+                          letterSpacing: "0.6px",
+                          textTransform: "uppercase",
+                          color: "#4173B0",
+                          background: "rgba(65,115,176,0.09)",
+                          borderRadius: "5px",
+                          padding: "2px 7px",
+                          display: "inline-block",
+                          marginBottom: "5px",
+                        }}
+                      >
+                        {item.category}
+                      </span>
+                    )}
+                    <p
+                      style={{
+                        fontSize: "12px",
+                        fontWeight: 500,
+                        color: "#2B4C6D",
+                        lineHeight: 1.4,
+                        marginBottom: "6px",
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical" as any,
+                        overflow: "hidden",
+                      }}
+                    >
+                      {item.title}
+                    </p>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "14px",
+                          fontWeight: 700,
+                          color: "#2B4C6D",
+                        }}
+                      >
+                        {formatPrice
+                          ? formatPrice(item.price)
+                          : `₹${item.price}`}
+                      </span>
+                      <span style={{ fontSize: "10px", color: "#7A8FA3" }}>
+                        {item.listed_at ? timeAgo(item.listed_at) : ""}
+                      </span>
+                    </div>
+                    {item.is_fresh === true ? (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          fontSize: "9px",
+                          fontWeight: 600,
+                          color: "#16a34a",
+                          background: "#ECFDF5",
+                          borderRadius: "5px",
+                          padding: "2px 7px",
+                          marginTop: "5px",
+                        }}
+                      >
+                        ✓ Pre-owned · under 5 months
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          fontSize: "9px",
+                          fontWeight: 600,
+                          color: "#1D4ED8",
+                          background: "#EFF6FF",
+                          borderRadius: "5px",
+                          padding: "2px 7px",
+                          marginTop: "5px",
+                        }}
+                      >
+                        ✨ New
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {item.isFresh && (
-                  <span
-                    style={{
-                      display: "inline-block",
-                      fontSize: "9px",
-                      fontWeight: 600,
-                      color: "#2B7A4B",
-                      background: "#ECFDF5",
-                      borderRadius: "5px",
-                      padding: "2px 7px",
-                      marginTop: "5px",
-                    }}
-                  >
-                    ✓ Under 5 months
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

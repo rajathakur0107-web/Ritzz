@@ -1,389 +1,869 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Package, Heart, Store, Settings } from "lucide-react";
-import { formatPrice, timeAgo } from "@/lib/utils";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Copy, Check, Package, Heart, Store } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { formatPrice, timeAgo, isFresh } from "@/lib/utils";
+function OrdersTab() {
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-const MY_LISTINGS = [
-  {
-    id: 1,
-    title: "Pressed flower candle",
-    price: 480,
-    emoji: "🕯️",
-    bg: "#FFF4EE",
-    status: "active",
-    views: 24,
-    listedAt: "2026-01-15",
-  },
-  {
-    id: 2,
-    title: "Sakura phone charm",
-    price: 220,
-    emoji: "🌸",
-    bg: "#FDF0ED",
-    status: "sold",
-    views: 31,
-    listedAt: "2026-02-01",
-  },
-  {
-    id: 3,
-    title: "Botanical print A4",
-    price: 640,
-    emoji: "🎨",
-    bg: "#FEF0E8",
-    status: "active",
-    views: 18,
-    listedAt: "2026-01-10",
-  },
-];
+  useEffect(() => {
+    async function load() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*, items(id, title, images, price)")
+        .eq("buyer_id", user.id)
+        .order("created_at", { ascending: false });
+      if (error) console.error("Orders error:", error.message);
+      setOrders(data || []);
+      setLoading(false);
+    }
+    load();
+  }, []);
 
+  const STEPS = ["placed", "confirmed", "packing", "shipped", "delivered"];
+  const LABELS: Record<string, string> = {
+    placed: "Placed",
+    confirmed: "Confirmed",
+    packing: "Packing",
+    shipped: "Shipped",
+    delivered: "Delivered",
+  };
+  const ICONS: Record<string, string> = {
+    placed: "🛒",
+    confirmed: "✅",
+    packing: "📦",
+    shipped: "🚚",
+    delivered: "🎉",
+  };
+
+  if (loading)
+    return (
+      <div
+        style={{
+          padding: "40px",
+          textAlign: "center",
+          color: "#7A8FA3",
+          fontSize: "13px",
+        }}
+      >
+        Loading orders…
+      </div>
+    );
+
+  if (orders.length === 0)
+    return (
+      <div style={{ textAlign: "center", padding: "48px 20px" }}>
+        <div style={{ fontSize: "40px", marginBottom: "10px" }}>🛍️</div>
+        <div
+          style={{
+            fontSize: "14px",
+            fontWeight: 600,
+            color: "#2B4C6D",
+            marginBottom: "6px",
+          }}
+        >
+          No orders yet
+        </div>
+        <div style={{ fontSize: "13px", color: "#7A8FA3" }}>
+          Items you buy will appear here
+        </div>
+      </div>
+    );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      {orders.map((order) => {
+        const item = order.items;
+        const currentStep = STEPS.indexOf(order.status || "placed");
+        return (
+          <div
+            key={order.id}
+            style={{
+              background: "#fff",
+              borderRadius: "16px",
+              border: "1px solid rgba(43,76,109,0.06)",
+              overflow: "hidden",
+              boxShadow: "0 1px 6px rgba(43,76,109,0.06)",
+            }}
+          >
+            {/* Item row */}
+            <div
+              style={{
+                display: "flex",
+                gap: "12px",
+                padding: "14px",
+                alignItems: "center",
+              }}
+            >
+              <div
+                style={{
+                  width: "52px",
+                  height: "52px",
+                  borderRadius: "10px",
+                  background: "#F3F4F6",
+                  overflow: "hidden",
+                  flexShrink: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {item?.images?.[0] ? (
+                  <img
+                    src={item.images[0]}
+                    alt=""
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : (
+                  <span style={{ fontSize: "22px" }}>📦</span>
+                )}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#2B4C6D",
+                    overflow: "hidden",
+                    whiteSpace: "nowrap",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {item?.title || "Item"}
+                </div>
+                <div
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    color: "#4173B0",
+                    marginTop: "2px",
+                  }}
+                >
+                  ₹
+                  {Number(order.amount || item?.price || 0).toLocaleString(
+                    "en-IN",
+                  )}
+                </div>
+              </div>
+              {/* Status badge */}
+              <div
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: "20px",
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  flexShrink: 0,
+                  background:
+                    order.status === "delivered" ? "#ECFDF5" : "#EEF4FB",
+                  color: order.status === "delivered" ? "#15803D" : "#4173B0",
+                }}
+              >
+                {ICONS[order.status || "placed"]}{" "}
+                {LABELS[order.status || "placed"]}
+              </div>
+            </div>
+
+            {/* Progress tracker */}
+            <div style={{ padding: "4px 14px 14px" }}>
+              <div style={{ display: "flex", alignItems: "flex-start" }}>
+                {STEPS.map((step, idx) => (
+                  <div
+                    key={step}
+                    style={{
+                      flex: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: "5px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        width: "100%",
+                      }}
+                    >
+                      {idx > 0 && (
+                        <div
+                          style={{
+                            flex: 1,
+                            height: "2px",
+                            background:
+                              idx <= currentStep ? "#4173B0" : "#E5E7EB",
+                          }}
+                        />
+                      )}
+                      <div
+                        style={{
+                          width: idx === currentStep ? "13px" : "8px",
+                          height: idx === currentStep ? "13px" : "8px",
+                          borderRadius: "50%",
+                          flexShrink: 0,
+                          background:
+                            idx <= currentStep ? "#4173B0" : "#E5E7EB",
+                          border:
+                            idx === currentStep ? "2px solid #fff" : "none",
+                          boxShadow:
+                            idx === currentStep ? "0 0 0 2px #4173B0" : "none",
+                          transition: "all 0.3s",
+                        }}
+                      />
+                      {idx < STEPS.length - 1 && (
+                        <div
+                          style={{
+                            flex: 1,
+                            height: "2px",
+                            background:
+                              idx < currentStep ? "#4173B0" : "#E5E7EB",
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "8px",
+                        fontWeight: idx === currentStep ? 700 : 400,
+                        color: idx <= currentStep ? "#4173B0" : "#9CA3AF",
+                        textAlign: "center",
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {LABELS[step]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 export default function ProfilePage() {
-  const [tab, setTab] = useState("listings");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const defaultTab = searchParams.get("tab") || "listings";
 
-  const tabStyle = (t: string) => ({
+  const [tab, setTab] = useState(defaultTab);
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    async function load() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        router.push("/auth");
+        return;
+      }
+      setUser(user);
+
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single();
+      setProfile(prof);
+
+      const { data: myItems } = await supabase
+        .from("items")
+        .select("*")
+        .eq("seller_id", user.id)
+        .order("listed_at", { ascending: false });
+      setItems(myItems || []);
+
+      setLoading(false);
+    }
+    load();
+  }, [router]);
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    router.push("/");
+  }
+
+  function copyStoreLink() {
+    if (!profile) return;
+    navigator.clipboard?.writeText(
+      `${window.location.origin}/store/${profile.handle}`,
+    );
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  const tabStyle = (t: string): React.CSSProperties => ({
     flex: 1,
-    padding: "12px",
+    padding: "12px 8px",
     border: "none",
     background: "transparent",
     borderBottom: tab === t ? "2px solid #4173B0" : "2px solid transparent",
     color: tab === t ? "#4173B0" : "#7A8FA3",
-    fontSize: "13px",
+    fontSize: "12px",
     fontWeight: 600,
     cursor: "pointer",
     fontFamily: "DM Sans, sans-serif",
     transition: "all 0.15s",
+    whiteSpace: "nowrap" as const,
   });
 
+  if (loading) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "DM Sans, sans-serif",
+          color: "#7A8FA3",
+        }}
+      >
+        Loading your profile…
+      </div>
+    );
+  }
+
+  const activeItems = items.filter(
+    (i) => !i.is_sold && isFresh(i.purchase_date),
+  );
+  const soldItems = items.filter((i) => i.is_sold);
   return (
     <div
       style={{
         minHeight: "100vh",
         background: "#F9FAFB",
         fontFamily: "DM Sans, sans-serif",
+        paddingBottom: "80px",
       }}
     >
-      {/* Header */}
-      <div
+      {/* Navbar */}
+      <nav
         style={{
-          background: "#fff",
-          borderBottom: "1px solid #F3F4F6",
-          padding: "0 20px",
-          height: "56px",
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
           position: "sticky",
           top: 0,
-          zIndex: 50,
+          zIndex: 200,
+          height: "60px",
+          background: "rgba(249,250,251,0.92)",
+          backdropFilter: "blur(20px)",
+          borderBottom: "1px solid rgba(43,76,109,0.06)",
+          display: "flex",
+          alignItems: "center",
+          padding: "0 18px",
+          gap: "10px",
         }}
       >
-        <Link
-          href="/"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "36px",
-            height: "36px",
-            borderRadius: "50%",
-            background: "#F3F4F6",
-            color: "#2B4C6D",
-            textDecoration: "none",
-          }}
-        >
-          <ArrowLeft size={18} />
-        </Link>
         <span
           style={{
             fontFamily: "'Cormorant Garamond', serif",
             fontStyle: "italic",
             fontWeight: 700,
-            fontSize: "22px",
+            fontSize: "24px",
             color: "#2B4C6D",
+            flex: 1,
           }}
         >
-          My profile
+          Profile
         </span>
-        <button
+        <Link
+          href="/settings"
           style={{
-            marginLeft: "auto",
-            width: "36px",
-            height: "36px",
+            width: "38px",
+            height: "38px",
             borderRadius: "50%",
-            border: "none",
-            background: "#F3F4F6",
-            cursor: "pointer",
+            background: "rgba(43,76,109,0.05)",
+            border: "1px solid rgba(43,76,109,0.10)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
+            textDecoration: "none",
+            fontSize: "18px",
           }}
         >
-          <Settings size={18} color="#2B4C6D" />
-        </button>
-      </div>
+          ⚙
+        </Link>
+      </nav>
 
-      {/* Profile card */}
+      {/* Cover + avatar */}
       <div
         style={{
           background: "#fff",
-          padding: "24px 20px",
-          borderBottom: "1px solid #F3F4F6",
+          borderBottom: "1px solid rgba(43,76,109,0.06)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <div
-            style={{
-              width: "64px",
-              height: "64px",
-              borderRadius: "50%",
-              background: "#4173B0",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#fff",
-              fontSize: "24px",
-              fontWeight: 700,
-              border: "3px solid #C3D7EA",
-              flexShrink: 0,
-            }}
-          >
-            A
-          </div>
-          <div>
-            <h2
+        <div
+          style={{
+            height: "100px",
+            background:
+              "linear-gradient(135deg, #2B4C6D 0%, #3562a0 50%, #4173B0 100%)",
+            position: "relative",
+          }}
+        >
+          <div style={{ position: "absolute", bottom: "-28px", left: "20px" }}>
+            <div
               style={{
-                fontSize: "18px",
+                width: "70px",
+                height: "70px",
+                borderRadius: "50%",
+                background: "#EB8861",
+                border: "3px solid #fff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "28px",
+                color: "#fff",
                 fontWeight: 700,
-                color: "#2B4C6D",
-                margin: 0,
+                boxShadow: "0 4px 20px rgba(43,76,109,0.12)",
+                position: "relative",
               }}
             >
-              Aesthetic User
-            </h2>
-            <p
-              style={{ fontSize: "13px", color: "#7A8FA3", margin: "3px 0 0" }}
-            >
-              @aestheticuser · ritzz.app/store/@aestheticuser
-            </p>
+              {profile?.name?.[0]?.toUpperCase() || "A"}
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: "2px",
+                  right: "2px",
+                  width: "22px",
+                  height: "22px",
+                  borderRadius: "50%",
+                  background: "#4173B0",
+                  color: "#fff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "11px",
+                  border: "2px solid #fff",
+                }}
+              >
+                ✎
+              </div>
+            </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "24px", marginTop: "20px" }}>
-          {[
-            ["3", "Listings"],
-            ["0", "Sold"],
-            ["12", "Saved"],
-          ].map(([n, l]) => (
-            <div key={l}>
-              <div
-                style={{ fontSize: "20px", fontWeight: 700, color: "#2B4C6D" }}
-              >
-                {n}
-              </div>
-              <div style={{ fontSize: "11px", color: "#7A8FA3" }}>{l}</div>
+        <div style={{ padding: "36px 20px 14px" }}>
+          <div style={{ fontSize: "18px", fontWeight: 600, color: "#2B4C6D" }}>
+            {profile?.name || "User"}
+          </div>
+          <div style={{ fontSize: "12px", color: "#7A8FA3", marginTop: "2px" }}>
+            @{profile?.handle}
+          </div>
+          {profile?.bio && (
+            <div
+              style={{
+                fontSize: "12px",
+                color: "#2B4C6D",
+                marginTop: "7px",
+                lineHeight: 1.6,
+              }}
+            >
+              {profile.bio}
             </div>
+          )}
+          <div style={{ display: "flex", gap: "22px", marginTop: "14px" }}>
+            {[
+              [String(activeItems.length), "Listings"],
+              [String(soldItems.length), "Sold"],
+              ["0", "Saved"],
+              [
+                "₹" +
+                  (
+                    soldItems.reduce(
+                      (s: number, i: any) => s + Number(i.price),
+                      0,
+                    ) || 0
+                  ).toLocaleString("en-IN"),
+                "Earned",
+              ],
+            ].map(([v, l]) => (
+              <div key={l}>
+                <div
+                  style={{
+                    fontSize: "17px",
+                    fontWeight: 600,
+                    color: "#2B4C6D",
+                  }}
+                >
+                  {v}
+                </div>
+                <div style={{ fontSize: "10px", color: "#7A8FA3" }}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div
+          style={{
+            display: "flex",
+            borderTop: "1px solid rgba(43,76,109,0.06)",
+          }}
+        >
+          {["listings", "saved", "orders", "affiliate"].map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              style={{
+                flex: 1,
+                padding: "12px 6px",
+                textAlign: "center",
+                fontSize: "11px",
+                fontWeight: 500,
+                cursor: "pointer",
+                background: "none",
+                border: "none",
+                borderBottom:
+                  tab === t ? "2.5px solid #4173B0" : "2.5px solid transparent",
+                color: tab === t ? "#2B4C6D" : "#7A8FA3",
+                textTransform: "capitalize",
+                fontFamily: "DM Sans, sans-serif",
+              }}
+            >
+              {t}
+            </button>
           ))}
+        </div>
+      </div>
+
+      <div style={{ padding: "14px", maxWidth: "600px", margin: "0 auto" }}>
+        {/* Store link */}
+        <div
+          style={{
+            background: "#2B4C6D",
+            borderRadius: "14px",
+            padding: "14px 16px",
+            marginBottom: "12px",
+          }}
+        >
+          <div
+            style={{
+              fontSize: "10px",
+              color: "rgba(255,255,255,0.45)",
+              marginBottom: "3px",
+              textTransform: "uppercase",
+              letterSpacing: "0.5px",
+            }}
+          >
+            Your store link
+          </div>
+          <div
+            style={{
+              fontSize: "13px",
+              color: "#EDCE7A",
+              fontWeight: 500,
+              marginBottom: "10px",
+            }}
+          >
+            ritzz.app/store/@{profile?.handle}
+          </div>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button
+              onClick={copyStoreLink}
+              style={{
+                flex: 1,
+                padding: "8px",
+                borderRadius: "20px",
+                background: "rgba(255,255,255,0.12)",
+                color: "#fff",
+                border: "none",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+                fontFamily: "DM Sans, sans-serif",
+              }}
+            >
+              {copied ? "✓ Copied!" : "Copy link"}
+            </button>
+            <Link
+              href={`/store/${profile?.handle}`}
+              style={{
+                flex: 1,
+                padding: "8px",
+                borderRadius: "20px",
+                background: "#EB8861",
+                color: "#fff",
+                fontSize: "12px",
+                fontWeight: 600,
+                textDecoration: "none",
+                textAlign: "center",
+              }}
+            >
+              View store →
+            </Link>
+          </div>
         </div>
 
         <Link
           href="/sell"
           style={{
             display: "block",
-            marginTop: "16px",
-            background: "#EB8861",
+            background: "#4173B0",
             color: "#fff",
             borderRadius: "14px",
-            padding: "12px",
+            padding: "13px",
             fontSize: "14px",
-            fontWeight: 700,
-            textAlign: "center",
+            fontWeight: 600,
             textDecoration: "none",
+            textAlign: "center",
+            marginBottom: "16px",
           }}
         >
           + List a new item
         </Link>
-      </div>
 
-      {/* Tabs */}
-      <div
-        style={{
-          background: "#fff",
-          display: "flex",
-          borderBottom: "1px solid #F3F4F6",
-        }}
-      >
-        <button style={tabStyle("listings")} onClick={() => setTab("listings")}>
-          My listings
-        </button>
-        <button style={tabStyle("saved")} onClick={() => setTab("saved")}>
-          Saved
-        </button>
-        <button style={tabStyle("store")} onClick={() => setTab("store")}>
-          My store
-        </button>
-      </div>
-
-      {/* Content */}
-      <div
-        style={{ padding: "16px 20px", maxWidth: "720px", margin: "0 auto" }}
-      >
+        {/* Affiliate tab */}
         {tab === "listings" && (
           <div
-            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+            style={{
+              background: "#2B4C6D",
+              borderRadius: "16px",
+              padding: "16px",
+            }}
           >
-            {MY_LISTINGS.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  background: "#fff",
-                  borderRadius: "14px",
-                  border: "0.5px solid rgba(43,76,109,0.07)",
-                  padding: "14px",
-                  display: "flex",
-                  gap: "14px",
-                  alignItems: "center",
-                }}
-              >
-                <div
-                  style={{
-                    width: "60px",
-                    height: "60px",
-                    borderRadius: "12px",
-                    background: item.bg,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "28px",
-                    flexShrink: 0,
-                  }}
-                >
-                  {item.emoji}
-                </div>
-                <div style={{ flex: 1 }}>
-                  <p
-                    style={{
-                      fontSize: "13.5px",
-                      fontWeight: 600,
-                      color: "#2B4C6D",
-                      margin: "0 0 4px",
-                    }}
-                  >
-                    {item.title}
-                  </p>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: "10px",
-                      alignItems: "center",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "13px",
-                        fontWeight: 700,
-                        color: "#4173B0",
-                      }}
-                    >
-                      {formatPrice(item.price)}
-                    </span>
-                    <span style={{ fontSize: "10px", color: "#7A8FA3" }}>
-                      {item.views} views
-                    </span>
-                    <span style={{ fontSize: "10px", color: "#7A8FA3" }}>
-                      {timeAgo(item.listedAt)}
-                    </span>
-                  </div>
-                </div>
-                <span
-                  style={{
-                    fontSize: "10px",
-                    fontWeight: 600,
-                    padding: "4px 10px",
-                    borderRadius: "8px",
-                    background:
-                      item.status === "active" ? "#ECFDF5" : "#F3F4F6",
-                    color: item.status === "active" ? "#2B7A4B" : "#7A8FA3",
-                  }}
-                >
-                  {item.status === "active" ? "● Active" : "✓ Sold"}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        {tab === "saved" && (
-          <div
-            style={{ textAlign: "center", padding: "48px 0", color: "#7A8FA3" }}
-          >
-            <Heart
-              size={32}
-              color="#E5E7EB"
-              style={{ margin: "0 auto 12px" }}
-            />
-            <p style={{ fontSize: "14px" }}>No saved items yet</p>
-            <Link href="/" style={{ color: "#4173B0", fontSize: "13px" }}>
-              Browse the feed →
-            </Link>
-          </div>
-        )}
-        {tab === "store" && (
-          <div style={{ textAlign: "center", padding: "48px 0" }}>
-            <Store
-              size={32}
-              color="#4173B0"
-              style={{ margin: "0 auto 12px" }}
-            />
-            <p
-              style={{
-                fontSize: "16px",
-                fontWeight: 600,
-                color: "#2B4C6D",
-                marginBottom: "8px",
-              }}
-            >
-              Your Insta store is ready
-            </p>
-            <p
-              style={{
-                fontSize: "13px",
-                color: "#7A8FA3",
-                marginBottom: "16px",
-              }}
-            >
-              Share this link in your Instagram bio
-            </p>
             <div
               style={{
-                background: "#EEF4FB",
-                borderRadius: "12px",
-                padding: "12px 16px",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                maxWidth: "320px",
-                margin: "0 auto",
+                fontSize: "10px",
+                color: "rgba(255,255,255,0.45)",
+                marginBottom: "4px",
+                textTransform: "uppercase",
+                letterSpacing: "0.5px",
               }}
             >
-              <span style={{ fontSize: "12px", color: "#4173B0", flex: 1 }}>
-                ritzz.app/store/@aestheticuser
-              </span>
+              Your affiliate link
+            </div>
+            <div
+              style={{
+                fontSize: "13px",
+                color: "#EDCE7A",
+                fontWeight: 500,
+                marginBottom: "12px",
+              }}
+            >
+              ritzz.app/?ref={profile?.handle}
+            </div>
+            <div style={{ display: "flex", gap: "16px", marginBottom: "12px" }}>
+              {[
+                ["342", "Clicks"],
+                ["28", "Conversions"],
+                ["₹840", "Earnings"],
+              ].map(([v, l]) => (
+                <div key={l}>
+                  <div
+                    style={{ fontSize: "17px", fontWeight: 600, color: "#fff" }}
+                  >
+                    {v}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "10px",
+                      color: "rgba(255,255,255,0.45)",
+                    }}
+                  >
+                    {l}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: "8px" }}>
               <button
+                onClick={copyStoreLink}
                 style={{
-                  background: "#4173B0",
+                  flex: 1,
+                  padding: "9px",
+                  borderRadius: "20px",
+                  background: "rgba(255,255,255,0.12)",
                   color: "#fff",
                   border: "none",
-                  borderRadius: "8px",
-                  padding: "6px 12px",
-                  fontSize: "11px",
-                  fontWeight: 700,
+                  fontSize: "12px",
+                  fontWeight: 600,
                   cursor: "pointer",
+                  fontFamily: "DM Sans, sans-serif",
                 }}
               >
-                Copy
+                Copy link
+              </button>
+              <button
+                style={{
+                  flex: 1,
+                  padding: "9px",
+                  borderRadius: "20px",
+                  background: "#EB8861",
+                  color: "#fff",
+                  border: "none",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  fontFamily: "DM Sans, sans-serif",
+                }}
+              >
+                Share on Instagram →
               </button>
             </div>
           </div>
         )}
+
+        {/* Listings tab */}
+        {tab === "listings" && (
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: "10px" }}
+          >
+            {activeItems.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "40px 0" }}>
+                <div style={{ fontSize: "40px", marginBottom: "10px" }}>📦</div>
+                <p
+                  style={{
+                    fontSize: "14px",
+                    fontWeight: 500,
+                    color: "#2B4C6D",
+                    marginBottom: "6px",
+                  }}
+                >
+                  No active listings yet
+                </p>
+                <Link
+                  href="/sell"
+                  style={{
+                    color: "#4173B0",
+                    fontSize: "13px",
+                    textDecoration: "none",
+                    fontWeight: 600,
+                  }}
+                >
+                  List your first item →
+                </Link>
+              </div>
+            ) : (
+              activeItems.map((item: any) => (
+                <Link
+                  key={item.id}
+                  href={`/item/${item.id}`}
+                  style={{ textDecoration: "none" }}
+                >
+                  <div
+                    style={{
+                      background: "#fff",
+                      borderRadius: "12px",
+                      border: "0.5px solid rgba(43,76,109,0.07)",
+                      padding: "12px",
+                      display: "flex",
+                      gap: "12px",
+                      alignItems: "center",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "56px",
+                        height: "56px",
+                        borderRadius: "10px",
+                        background: "#F3F4F6",
+                        overflow: "hidden",
+                        flexShrink: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {item.images?.[0] ? (
+                        <img
+                          src={item.images[0]}
+                          alt=""
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: "24px" }}>📦</span>
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p
+                        style={{
+                          fontSize: "13px",
+                          fontWeight: 600,
+                          color: "#2B4C6D",
+                          margin: "0 0 4px",
+                          overflow: "hidden",
+                          whiteSpace: "nowrap",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {item.title}
+                      </p>
+                      <span
+                        style={{
+                          fontSize: "13px",
+                          fontWeight: 700,
+                          color: "#4173B0",
+                        }}
+                      >
+                        ₹{Number(item.price).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: "9px",
+                        fontWeight: 600,
+                        padding: "4px 10px",
+                        borderRadius: "8px",
+                        background: "#ECFDF5",
+                        color: "#2B7A4B",
+                      }}
+                    >
+                      ● Active
+                    </span>
+                  </div>
+                </Link>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === "saved" && (
+          <div style={{ textAlign: "center", padding: "40px 0" }}>
+            <div style={{ fontSize: "40px", marginBottom: "12px" }}>🤍</div>
+            <p
+              style={{
+                fontSize: "14px",
+                color: "#2B4C6D",
+                fontWeight: 600,
+                marginBottom: "6px",
+              }}
+            >
+              No saved items yet
+            </p>
+            <Link
+              href="/"
+              style={{
+                color: "#4173B0",
+                fontSize: "13px",
+                textDecoration: "none",
+                fontWeight: 600,
+              }}
+            >
+              Browse the feed →
+            </Link>
+          </div>
+        )}
+
+        {tab === "orders" && <OrdersTab />}
       </div>
     </div>
   );

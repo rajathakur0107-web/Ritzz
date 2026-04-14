@@ -1,216 +1,237 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { formatPrice, timeAgo } from "@/lib/utils";
+import Link from "next/link";
 
 interface PinCardProps {
+  id?: string;
   title: string;
   price: number;
   category: string;
   emoji: string;
   bg: string;
-  sellerName: string;
-  sellerEmoji: string;
-  sellerBg: string;
-  purchaseDate: string;
-  listedAt: string;
-  isFresh: boolean;
+  seller?: string;
+  image?: string;
+  isFreshItem?: boolean;
+  isNewItem?: boolean;
+  aspect?: "tall" | "sq" | "wide";
 }
 
-export default function PinCard({
-  title,
-  price,
-  category,
-  emoji,
-  bg,
-  sellerName,
-  sellerEmoji,
-  sellerBg,
-  listedAt,
-  isFresh,
-}: PinCardProps) {
-  const [saved, setSaved] = useState(false);
-  const [hov, setHov] = useState(false);
-  const router = useRouter();
+export default function PinCard(props: PinCardProps) {
+  const {
+    id,
+    title,
+    price,
+    category,
+    emoji,
+    bg,
+    seller,
+    image,
+    isFreshItem,
+    isNewItem,
+    aspect = "tall",
+  } = props;
+  const [hearted, setHearted] = useState(false);
 
+  const imgPadding = "0";
   return (
-    <div
-      onMouseEnter={() => setHov(true)}
-      onMouseLeave={() => setHov(false)}
-      onClick={() => router.push("/item/1")}
+    <Link
+      href={id ? `/item/${id}` : "/item/demo"}
       style={{
-        background: "#ffffff",
-        borderRadius: "18px",
-        overflow: "hidden",
-        border: "0.5px solid rgba(43,76,109,0.07)",
-        boxShadow: hov
-          ? "0 12px 32px rgba(43,76,109,0.15)"
-          : "0 2px 8px rgba(43,76,109,0.06)",
-        transform: hov ? "translateY(-4px)" : "translateY(0)",
-        transition: "all 0.22s cubic-bezier(0.34,1.56,0.64,1)",
-        cursor: "pointer",
+        textDecoration: "none",
+        display: "inline-block",
+        width: "100%",
+        marginBottom: "10px",
+        breakInside: "avoid",
       }}
     >
-      {/* Image */}
-      <div style={{ position: "relative", background: bg }}>
+      <div
+        className="pin-card-wrap"
+        style={{
+          background: "#fff",
+          borderRadius: "18px",
+          overflow: "hidden",
+          border: "1px solid rgba(43,76,109,0.06)",
+          boxShadow: "0 1px 6px rgba(43,76,109,0.07)",
+          cursor: "pointer",
+          transition: "transform 0.2s, box-shadow 0.2s",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.transform = "translateY(-2px)";
+          e.currentTarget.style.boxShadow = "0 4px 20px rgba(43,76,109,0.10)";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.transform = "translateY(0)";
+          e.currentTarget.style.boxShadow = "0 1px 6px rgba(43,76,109,0.07)";
+        }}
+      >
+        {/* Image area */}
         <div
           style={{
             width: "100%",
-            minHeight: "150px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "28px 16px",
-          }}
-        >
-          <span style={{ fontSize: "60px", lineHeight: 1 }}>{emoji}</span>
-        </div>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setSaved(!saved);
-          }}
-          style={{
-            position: "absolute",
-            top: "10px",
-            right: "10px",
-            width: "32px",
-            height: "32px",
-            borderRadius: "50%",
-            border: "none",
-            background: saved ? "#EB8861" : "rgba(27,46,63,0.65)",
-            color: "#fff",
-            fontSize: "15px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            opacity: hov ? 1 : 0,
-            transform: hov ? "scale(1)" : "scale(0.8)",
-            transition: "all 0.18s",
-          }}
-        >
-          {saved ? "♥" : "♡"}
-        </button>
-      </div>
-
-      {/* Body */}
-      <div style={{ padding: "12px 14px 14px" }}>
-        <span
-          style={{
-            display: "inline-block",
-            fontSize: "9px",
-            fontWeight: 700,
-            letterSpacing: "0.9px",
-            textTransform: "uppercase",
-            color: "#4173B0",
-            background: "rgba(65,115,176,0.09)",
-            borderRadius: "6px",
-            padding: "3px 8px",
-            marginBottom: "7px",
-            fontFamily: "DM Sans, sans-serif",
-          }}
-        >
-          {category}
-        </span>
-
-        <p
-          style={{
-            fontSize: "13.5px",
-            fontWeight: 500,
-            color: "#2B4C6D",
-            lineHeight: 1.45,
-            margin: "0 0 9px",
-            fontFamily: "DM Sans, sans-serif",
-            display: "-webkit-box",
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: "vertical",
+            background: bg,
+            position: "relative",
             overflow: "hidden",
+            minHeight: "180px",
           }}
         >
-          {title}
-        </p>
+          {image ? (
+            <img
+              src={image}
+              alt={title}
+              style={{
+                width: "100%",
+                height: "auto",
+                maxHeight: "320px",
+                objectFit: "cover",
+                objectPosition: "center top",
+                display: "block",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                height: "180px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <span style={{ fontSize: "52px", lineHeight: 1 }}>{emoji}</span>
+            </div>
+          )}
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "7px",
-            marginBottom: "7px",
-          }}
-        >
-          <div
+          {/* Heart button */}
+          <button
+            onClick={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!id || id === "demo") {
+                setHearted(!hearted);
+                return;
+              }
+              const {
+                data: { user },
+              } = await (
+                await import("@/lib/supabase")
+              ).supabase.auth.getUser();
+              if (!user) {
+                window.location.href = "/auth";
+                return;
+              }
+              if (!hearted) {
+                await (await import("@/lib/supabase")).supabase
+                  .from("saved_items")
+                  .upsert(
+                    { user_id: user.id, item_id: id },
+                    { onConflict: "user_id,item_id" },
+                  );
+              } else {
+                await (await import("@/lib/supabase")).supabase
+                  .from("saved_items")
+                  .delete()
+                  .eq("user_id", user.id)
+                  .eq("item_id", id);
+              }
+              setHearted(!hearted);
+            }}
             style={{
-              width: "20px",
-              height: "20px",
+              position: "absolute",
+              top: "8px",
+              right: "8px",
+              width: "32px",
+              height: "32px",
               borderRadius: "50%",
-              background: sellerBg,
+              background: "rgba(255,255,255,0.9)",
+              backdropFilter: "blur(8px)",
+              border: "none",
+              cursor: "pointer",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "12px",
-              flexShrink: 0,
-            }}
-          >
-            {sellerEmoji}
-          </div>
-          <span
-            style={{
-              fontSize: "11.5px",
-              color: "#7A8FA3",
-              fontFamily: "DM Sans, sans-serif",
-              overflow: "hidden",
-              whiteSpace: "nowrap",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {sellerName}
-          </span>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "baseline", gap: "5px" }}>
-          <span
-            style={{
               fontSize: "14px",
-              fontWeight: 700,
-              color: "#2B4C6D",
-              fontFamily: "DM Sans, sans-serif",
+              opacity: hearted ? 1 : 0,
+              transition: "opacity 0.2s",
             }}
+            className="pin-heart"
           >
-            {formatPrice(price)}
-          </span>
-          <span
-            style={{
-              fontSize: "11px",
-              color: "#9CA3AF",
-              fontFamily: "DM Sans, sans-serif",
-            }}
-          >
-            · {timeAgo(listedAt)}
-          </span>
+            {hearted ? "❤️" : "♡"}
+          </button>
         </div>
 
-        {isFresh && (
-          <div style={{ marginTop: "8px" }}>
-            <span
+        {/* Card body */}
+        <div style={{ padding: "10px 11px 12px" }}>
+          <div
+            style={{
+              fontSize: "12px",
+              fontWeight: 500,
+              color: "#1C2D3E",
+              lineHeight: 1.4,
+              marginBottom: "6px",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical" as const,
+              overflow: "hidden",
+            }}
+          >
+            {title}
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <div
+              style={{ fontSize: "13px", fontWeight: 600, color: "#4173B0" }}
+            >
+              ₹{price.toLocaleString("en-IN")}
+            </div>
+            {seller && (
+              <div style={{ fontSize: "10px", color: "#7A8FA3" }}>
+                @{seller}
+              </div>
+            )}
+          </div>
+          {isFreshItem && (
+            <div
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "3px",
-                fontSize: "10px",
+                display: "inline-block",
+                fontSize: "9px",
                 fontWeight: 600,
-                color: "#2B7A4B",
+                color: "#16a34a",
                 background: "#ECFDF5",
                 borderRadius: "6px",
-                padding: "3px 8px",
-                fontFamily: "DM Sans, sans-serif",
+                padding: "2px 7px",
+                marginTop: "5px",
               }}
             >
-              ✓ Under 5 months
-            </span>
-          </div>
-        )}
+              ✓ Pre-owned · under 5 months
+            </div>
+          )}
+          {isNewItem && (
+            <div
+              style={{
+                display: "inline-block",
+                fontSize: "9px",
+                fontWeight: 600,
+                color: "#1D4ED8",
+                background: "#EFF6FF",
+                borderRadius: "6px",
+                padding: "2px 7px",
+                marginTop: "5px",
+              }}
+            >
+              ✨ New
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+
+      {/* CSS to show heart on hover */}
+      <style>{`
+        .pin-card-wrap:hover .pin-heart { opacity: 1 !important; }
+      `}</style>
+    </Link>
   );
 }

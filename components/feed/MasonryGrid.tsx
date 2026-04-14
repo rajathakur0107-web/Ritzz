@@ -1,320 +1,276 @@
+"use client";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import { isFresh } from "@/lib/utils";
 import PinCard from "./PinCard";
 
-const PINS = [
+const FALLBACK_PINS = [
   {
-    id: 1,
+    id: "1",
     title: "Pressed flower pillar candle",
     price: 480,
     category: "Cottagecore",
     emoji: "🕯️",
     bg: "#FFF4EE",
-    sellerName: "bloom.co",
-    sellerEmoji: "🌸",
-    sellerBg: "#fdf0ed",
-    purchaseDate: "2025-11-01",
-    listedAt: "2026-01-15",
-    isFresh: true,
+    seller: "bloom.co",
+    isFreshItem: true,
   },
   {
-    id: 2,
+    id: "2",
     title: "Handmade sakura phone charm set",
     price: 220,
     category: "Kawaii",
     emoji: "🌸",
     bg: "#FDF0ED",
-    sellerName: "kawaiishop",
-    sellerEmoji: "🍡",
-    sellerBg: "#fef8e0",
-    purchaseDate: "2025-12-10",
-    listedAt: "2026-02-01",
-    isFresh: true,
+    seller: "kawaiishop",
+    isFreshItem: true,
   },
   {
-    id: 3,
-    title: "Watercolour botanical print — A4 framed",
+    id: "3",
+    title: "Watercolour botanical print",
     price: 640,
     category: "Art",
     emoji: "🎨",
     bg: "#FEF0E8",
-    sellerName: "artbyneha",
-    sellerEmoji: "🎨",
-    sellerBg: "#fef0e8",
-    purchaseDate: "2025-10-20",
-    listedAt: "2026-01-10",
-    isFresh: true,
+    seller: "artbyneha",
+    isFreshItem: true,
   },
   {
-    id: 4,
+    id: "4",
     title: "Satin bow clips set of 6",
     price: 180,
     category: "Coquette",
     emoji: "🎀",
     bg: "#FBE8F2",
-    sellerName: "pinkarchive",
-    sellerEmoji: "🎀",
-    sellerBg: "#fbeaf0",
-    purchaseDate: "2025-09-15",
-    listedAt: "2025-12-01",
-    isFresh: false,
+    seller: "pinkarchive",
+    isFreshItem: false,
   },
   {
-    id: 5,
+    id: "5",
     title: "Leather journal + wax seal kit",
     price: 560,
     category: "Academia",
     emoji: "📚",
     bg: "#F5F0E8",
-    sellerName: "dustybooks",
-    sellerEmoji: "📚",
-    sellerBg: "#f5f0e8",
-    purchaseDate: "2025-12-01",
-    listedAt: "2026-02-10",
-    isFresh: true,
+    seller: "dustybooks",
+    isFreshItem: true,
   },
   {
-    id: 6,
+    id: "6",
     title: "Sanrio sticker collection set",
     price: 160,
     category: "Kawaii",
     emoji: "🍡",
     bg: "#FEF8E0",
-    sellerName: "kawaiishop",
-    sellerEmoji: "🍡",
-    sellerBg: "#fef8e0",
-    purchaseDate: "2025-11-20",
-    listedAt: "2026-01-20",
-    isFresh: true,
+    seller: "kawaiishop",
+    isFreshItem: true,
   },
   {
-    id: 7,
-    title: "Ceramic sage green planter — matte",
+    id: "7",
+    title: "Ceramic sage green planter",
     price: 750,
     category: "Botanical",
     emoji: "🌿",
     bg: "#EDF3EE",
-    sellerName: "sagestudio",
-    sellerEmoji: "🌿",
-    sellerBg: "#edf3ee",
-    purchaseDate: "2025-12-15",
-    listedAt: "2026-02-05",
-    isFresh: true,
+    seller: "sagestudio",
+    isFreshItem: true,
   },
   {
-    id: 8,
-    title: "BTS Jimin photocard set — sealed",
+    id: "8",
+    title: "BTS Jimin photocard set",
     price: 390,
     category: "Korean",
     emoji: "🇰🇷",
     bg: "#EEF4FB",
-    sellerName: "bloom.co",
-    sellerEmoji: "🌸",
-    sellerBg: "#fdf0ed",
-    purchaseDate: "2025-10-01",
-    listedAt: "2025-12-20",
-    isFresh: false,
+    seller: "bloom.co",
+    isFreshItem: false,
   },
   {
-    id: 9,
+    id: "9",
     title: "Iridescent Y2K hair clips",
     price: 140,
     category: "Y2K",
     emoji: "🫧",
     bg: "#EDF5FB",
-    sellerName: "bubblewitch",
-    sellerEmoji: "🫧",
-    sellerBg: "#edf5fb",
-    purchaseDate: "2025-12-20",
-    listedAt: "2026-02-15",
-    isFresh: true,
+    seller: "bubblewitch",
+    isFreshItem: true,
   },
   {
-    id: 10,
-    title: "Noren fabric room divider — indigo",
-    price: 920,
-    category: "Japanese",
-    emoji: "🇯🇵",
-    bg: "#FEF8F0",
-    sellerName: "sagestudio",
-    sellerEmoji: "🌿",
-    sellerBg: "#edf3ee",
-    purchaseDate: "2025-11-10",
-    listedAt: "2026-01-25",
-    isFresh: true,
-  },
-  {
-    id: 11,
-    title: "Shell wind chime — coastal driftwood",
+    id: "10",
+    title: "Shell wind chime — coastal",
     price: 560,
     category: "Coastal",
     emoji: "🌊",
     bg: "#E8F4FB",
-    sellerName: "coralcove",
-    sellerEmoji: "🌊",
-    sellerBg: "#e8f4fb",
-    purchaseDate: "2025-12-05",
-    listedAt: "2026-02-08",
-    isFresh: true,
+    seller: "coralcove",
+    isFreshItem: true,
   },
   {
-    id: 12,
-    title: "Antique hardcover novels set",
-    price: 350,
-    category: "Academia",
-    emoji: "📖",
-    bg: "#F2EDE5",
-    sellerName: "dustybooks",
-    sellerEmoji: "📚",
-    sellerBg: "#f5f0e8",
-    purchaseDate: "2025-08-10",
-    listedAt: "2025-11-20",
-    isFresh: false,
-  },
-  {
-    id: 13,
-    title: "Pressed sunflower bookmark set of 4",
-    price: 140,
-    category: "Cottagecore",
-    emoji: "🌻",
-    bg: "#FEF9E0",
-    sellerName: "bloom.co",
-    sellerEmoji: "🌸",
-    sellerBg: "#fdf0ed",
-    purchaseDate: "2025-12-28",
-    listedAt: "2026-02-20",
-    isFresh: true,
-  },
-  {
-    id: 14,
-    title: "Crochet teddy bear keychain — handmade",
-    price: 260,
-    category: "Kawaii",
-    emoji: "🧸",
-    bg: "#FBF0E8",
-    sellerName: "kawaiishop",
-    sellerEmoji: "🍡",
-    sellerBg: "#fef8e0",
-    purchaseDate: "2026-01-05",
-    listedAt: "2026-02-25",
-    isFresh: true,
-  },
-  {
-    id: 15,
-    title: "Aesthetic glass storage jar set",
-    price: 320,
-    category: "Minimalist",
-    emoji: "🫙",
-    bg: "#EFF6EE",
-    sellerName: "terrarium.in",
-    sellerEmoji: "🪴",
-    sellerBg: "#edf3ee",
-    purchaseDate: "2026-01-10",
-    listedAt: "2026-03-01",
-    isFresh: true,
-  },
-  {
-    id: 16,
-    title: "Vintage fountain pen — gold nib",
+    id: "11",
+    title: "Vintage fountain pen",
     price: 780,
     category: "Academia",
     emoji: "🖋️",
     bg: "#F2EDE5",
-    sellerName: "dustybooks",
-    sellerEmoji: "📚",
-    sellerBg: "#f5f0e8",
-    purchaseDate: "2025-11-05",
-    listedAt: "2026-01-05",
-    isFresh: true,
+    seller: "dustybooks",
+    isFreshItem: true,
   },
   {
-    id: 17,
-    title: "Korean skincare gua sha — rose quartz",
+    id: "12",
+    title: "Korean skincare gua sha",
     price: 450,
     category: "Korean",
     emoji: "💎",
     bg: "#F5F0F8",
-    sellerName: "pinkarchive",
-    sellerEmoji: "🎀",
-    sellerBg: "#fbeaf0",
-    purchaseDate: "2026-01-15",
-    listedAt: "2026-03-05",
-    isFresh: true,
-  },
-  {
-    id: 18,
-    title: "Anime manga collector edition set",
-    price: 680,
-    category: "Japanese",
-    emoji: "📖",
-    bg: "#FEF8F0",
-    sellerName: "dustybooks",
-    sellerEmoji: "📚",
-    sellerBg: "#f5f0e8",
-    purchaseDate: "2025-12-01",
-    listedAt: "2026-02-18",
-    isFresh: true,
-  },
-  {
-    id: 19,
-    title: "Macramé wall hanging — boho hand knotted",
-    price: 920,
-    category: "Cottagecore",
-    emoji: "🌾",
-    bg: "#FBF5EC",
-    sellerName: "sagestudio",
-    sellerEmoji: "🌿",
-    sellerBg: "#edf3ee",
-    purchaseDate: "2025-12-20",
-    listedAt: "2026-03-10",
-    isFresh: true,
-  },
-  {
-    id: 20,
-    title: "Pastel kawaii plushie bear — large",
-    price: 340,
-    category: "Kawaii",
-    emoji: "🧸",
-    bg: "#FDF0F5",
-    sellerName: "kawaiishop",
-    sellerEmoji: "🍡",
-    sellerBg: "#fef8e0",
-    purchaseDate: "2026-01-20",
-    listedAt: "2026-03-12",
-    isFresh: true,
+    seller: "pinkarchive",
+    isFreshItem: true,
   },
 ];
 
-export default function MasonryGrid() {
-  const cols = [
-    PINS.filter((_, i) => i % 4 === 0),
-    PINS.filter((_, i) => i % 4 === 1),
-    PINS.filter((_, i) => i % 4 === 2),
-    PINS.filter((_, i) => i % 4 === 3),
-  ];
+const CATEGORY_EMOJI: Record<string, string> = {
+  Cottagecore: "🕯️",
+  Kawaii: "🌸",
+  Art: "🎨",
+  Coquette: "🎀",
+  Academia: "📚",
+  Korean: "🇰🇷",
+  Japanese: "🇯🇵",
+  Coastal: "🌊",
+  Y2K: "🫧",
+  Botanical: "🌿",
+  Minimalist: "🫙",
+  default: "📦",
+};
 
-  return (
-    <div style={{ padding: "4px 20px 80px" }}>
+const CATEGORY_BG: Record<string, string> = {
+  Cottagecore: "#FFF4EE",
+  Kawaii: "#FDF0ED",
+  Art: "#FEF0E8",
+  Coquette: "#FBE8F2",
+  Academia: "#F5F0E8",
+  Korean: "#EEF4FB",
+  Japanese: "#F0F4FA",
+  Coastal: "#E8F4FB",
+  Y2K: "#EDF5FB",
+  Botanical: "#EDF3EE",
+  default: "#F3F4F6",
+};
+
+export default function MasonryGrid() {
+  const [pins, setPins] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadItems() {
+      try {
+        const { data, error } = await supabase
+          .from("items")
+          .select(
+            "id, title, price, category, images, purchase_date, is_fresh, is_sold, listing_mode, listed_at, seller_id, profiles:seller_id(handle, name)",
+          )
+          .eq("is_sold", false)
+          .eq("is_removed", false)
+          .order("listed_at", { ascending: false })
+          .limit(40);
+
+        if (error || !data || data.length === 0) {
+          setPins(FALLBACK_PINS);
+          setLoading(false);
+          return;
+        }
+
+        // For business items, fetch store names separately
+        const businessItems = data.filter(
+          (p: any) => p.listing_mode === "business",
+        );
+        const sellerIds = [
+          ...new Set(businessItems.map((p: any) => p.seller_id)),
+        ];
+
+        let storeMap: Record<string, string> = {};
+        if (sellerIds.length > 0) {
+          const { data: stores } = await supabase
+            .from("stores")
+            .select("seller_id, name")
+            .in("seller_id", sellerIds);
+          if (stores) {
+            stores.forEach((s: any) => {
+              storeMap[s.seller_id] = s.name;
+            });
+          }
+        }
+
+        // Attach store name to each item
+        const enriched = data.map((item: any) => ({
+          ...item,
+          _storeName: storeMap[item.seller_id] || null,
+        }));
+
+        setPins(enriched);
+      } catch {
+        setPins(FALLBACK_PINS);
+      }
+      setLoading(false);
+    }
+    loadItems();
+  }, []);
+
+  if (loading)
+    return (
       <div
         style={{
-          display: "flex",
-          gap: "12px",
-          alignItems: "flex-start",
+          padding: "40px",
+          textAlign: "center",
+          color: "#7A8FA3",
+          fontFamily: "DM Sans, sans-serif",
+          fontSize: "13px",
         }}
       >
-        {cols.map((col, ci) => (
-          <div
-            key={ci}
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-            }}
-          >
-            {col.map((pin) => (
-              <PinCard key={pin.id} {...pin} />
-            ))}
-          </div>
-        ))}
+        Loading finds…
+      </div>
+    );
+
+  return (
+    <div style={{ padding: "4px 12px 80px" }}>
+      <div
+        className="masonry-wrap"
+        style={{ columns: "160px", columnGap: "12px" }}
+      >
+        {pins.map((pin: any, i: number) => {
+          const isReal = !!pin.profiles;
+          const cat = pin.category || "default";
+          return (
+            <div
+              key={pin.id || i}
+              style={{ breakInside: "avoid", marginBottom: "12px" }}
+            >
+              <PinCard
+                id={String(pin.id)}
+                title={pin.title}
+                price={Number(pin.price)}
+                category={cat}
+                emoji={
+                  pin.emoji || CATEGORY_EMOJI[cat] || CATEGORY_EMOJI.default
+                }
+                bg={pin.bg || CATEGORY_BG[cat] || CATEGORY_BG.default}
+                seller={
+                  isReal
+                    ? pin.listing_mode === "business"
+                      ? pin._storeName || (pin.profiles as any)?.name || ""
+                      : (pin.profiles as any)?.name || ""
+                    : pin.seller
+                }
+                image={pin.images?.[0] || undefined}
+                isFreshItem={
+                  isReal ? pin.is_fresh === true : pin.isFreshItem === true
+                }
+                isNewItem={
+                  isReal ? pin.is_fresh !== true && pin.is_sold !== true : false
+                }
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

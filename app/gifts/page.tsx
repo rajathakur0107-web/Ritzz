@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 const GIFT_RESULTS = [
   {
@@ -118,22 +119,44 @@ export default function GiftsPage() {
           zIndex: 50,
         }}
       >
-        <Link
-          href="/"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "36px",
-            height: "36px",
-            borderRadius: "50%",
-            background: "#F3F4F6",
-            color: "#2B4C6D",
-            textDecoration: "none",
-          }}
-        >
-          <ArrowLeft size={18} />
-        </Link>
+        {/* Back button */}
+        {step > 1 && !results ? (
+          <button
+            onClick={() => setStep(step - 1)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "36px",
+              height: "36px",
+              borderRadius: "50%",
+              background: "#F3F4F6",
+              border: "none",
+              cursor: "pointer",
+              flexShrink: 0,
+            }}
+          >
+            <ArrowLeft size={18} color="#2B4C6D" />
+          </button>
+        ) : (
+          <Link
+            href="/"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "36px",
+              height: "36px",
+              borderRadius: "50%",
+              background: "#F3F4F6",
+              textDecoration: "none",
+              flexShrink: 0,
+            }}
+          >
+            <ArrowLeft size={18} color="#2B4C6D" />
+          </Link>
+        )}
+
         <span
           style={{
             fontFamily: "'Cormorant Garamond', serif",
@@ -145,6 +168,19 @@ export default function GiftsPage() {
         >
           Gift finder ✦
         </span>
+
+        {!results && (
+          <span
+            style={{
+              marginLeft: "auto",
+              fontSize: "12px",
+              color: "#7A8FA3",
+              fontFamily: "DM Sans, sans-serif",
+            }}
+          >
+            {step} / 4
+          </span>
+        )}
       </div>
 
       <div
@@ -218,7 +254,7 @@ export default function GiftsPage() {
                     fontFamily: "DM Sans, sans-serif",
                   }}
                 >
-                  Next →
+                  Next
                 </button>
               </div>
             )}
@@ -273,7 +309,7 @@ export default function GiftsPage() {
                     fontFamily: "DM Sans, sans-serif",
                   }}
                 >
-                  Next →
+                  Next
                 </button>
               </div>
             )}
@@ -328,7 +364,7 @@ export default function GiftsPage() {
                     fontFamily: "DM Sans, sans-serif",
                   }}
                 >
-                  Next →
+                  Next
                 </button>
               </div>
             )}
@@ -506,7 +542,7 @@ export default function GiftsPage() {
                 fontFamily: "DM Sans, sans-serif",
               }}
             >
-              ← Search again
+              Search again
             </button>
           </div>
         )}
