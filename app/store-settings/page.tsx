@@ -2,7 +2,6 @@
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { uploadImage } from "@/lib/uploadImage";
 
@@ -11,9 +10,7 @@ import { Suspense } from "react";
 function StoreSettingsContent() {
   const router = useRouter();
   const [items, setItems] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
   const searchParams = useSearchParams();
-  const [ordersView, setOrdersView] = useState(false);
   const [loading, setLoading] = useState(true);
   const [handle, setHandle] = useState("");
   const [storeId, setStoreId] = useState("");
@@ -63,15 +60,6 @@ function StoreSettingsContent() {
         .order("listed_at", { ascending: false });
       if (itemsErr) console.error("Items load error:", itemsErr.message);
       setItems(storeItems || []);
-
-      // Load orders for this seller
-      const { data: ordersData } = await supabase
-        .from("orders")
-        .select("*, items(id, title, images, price), profiles:buyer_id(name)")
-        .eq("seller_id", user.id)
-        .order("created_at", { ascending: false });
-      setOrders(ordersData || []);
-      if (searchParams.get("view") === "orders") setOrdersView(true);
       setLoading(false);
     }
     load();
@@ -88,17 +76,6 @@ function StoreSettingsContent() {
       setError("Image upload failed");
     }
     setUploading(false);
-  }
-  async function updateOrderStatus(orderId: string, newStatus: string) {
-    const { error } = await supabase
-      .from("orders")
-      .update({ status: newStatus })
-      .eq("id", orderId);
-    if (!error) {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)),
-      );
-    }
   }
   async function saveStore() {
     setError("");
@@ -257,37 +234,19 @@ function StoreSettingsContent() {
         >
           Store settings
         </span>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <button
-            onClick={() => router.push("/orders")}
+        {handle && (
+          <Link
+            href={`/store/${handle}`}
             style={{
-              padding: "6px 14px",
-              borderRadius: "10px",
               fontSize: "12px",
+              color: "#4173B0",
               fontWeight: 600,
-              background: ordersView ? "#4173B0" : "#EEF4FB",
-              color: ordersView ? "#fff" : "#4173B0",
-              border: "none",
-              cursor: "pointer",
-              fontFamily: "DM Sans, sans-serif",
+              textDecoration: "none",
             }}
           >
-            {`📦 Orders (${orders.length})`}
-          </button>
-          {handle && !ordersView && (
-            <Link
-              href={`/store/${handle}`}
-              style={{
-                fontSize: "12px",
-                color: "#4173B0",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
-            >
-              View store →
-            </Link>
-          )}
-        </div>
+            View store →
+          </Link>
+        )}
       </div>
 
       <div style={{ maxWidth: "600px", margin: "0 auto", padding: "16px" }}>

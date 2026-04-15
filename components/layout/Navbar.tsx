@@ -201,20 +201,6 @@ export default function Navbar() {
           >
             Explore
           </Link>
-          <Link
-            href="/gifts"
-            style={{
-              fontSize: "13px",
-              color: "#2B4C6D",
-              fontWeight: 500,
-              textDecoration: "none",
-              padding: "8px 10px",
-              borderRadius: "10px",
-            }}
-          >
-            Gifts
-          </Link>
-
           {user ? (
             <>
               {/* Wishlist */}
