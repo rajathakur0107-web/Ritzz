@@ -1,77 +1,145 @@
 "use client";
 import { useState } from "react";
 import Navbar from "@/components/layout/Navbar";
-import GiftBanner from "@/components/feed/GiftBanner";
 import MasonryGrid from "@/components/feed/MasonryGrid";
 
 export default function HomePage() {
   const [filterOpen, setFilterOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("");
+  const [activeVibes, setActiveVibes] = useState<string[]>([]);
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
+  const [conditionFilter, setConditionFilter] = useState("");
 
   return (
     <main style={{ minHeight: "100vh", background: "#F9FAFB" }}>
       <Navbar />
 
-      <div style={{ maxWidth: "1280px", margin: "0 auto" }}>
-        <GiftBanner />
-
-        {/* Section header */}
+      {/* Search bar */}
+      <div style={{ padding: "12px 16px 4px" }}>
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            padding: "16px 20px 10px",
+            gap: "8px",
+            background: "#fff",
+            borderRadius: "24px",
+            padding: "0 16px",
+            height: "44px",
+            border: "1.5px solid rgba(43,76,109,0.12)",
+            boxShadow: "0 1px 4px rgba(43,76,109,0.06)",
           }}
         >
-          <h2
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontStyle: "italic",
-              fontWeight: 700,
-              fontSize: "22px",
-              color: "#2B4C6D",
-              margin: 0,
-            }}
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#7A8FA3"
+            strokeWidth="2"
+            strokeLinecap="round"
           >
-            Trending right now
-          </h2>
-
-          {/* Filter button */}
-          <button
-            onClick={() => setFilterOpen(true)}
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search items, stores, aesthetics…"
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "8px 16px",
-              borderRadius: "22px",
-              border: "1.5px solid rgba(43,76,109,0.15)",
-              background: "#fff",
-              color: "#2B4C6D",
-              fontSize: "13px",
-              fontWeight: 500,
-              cursor: "pointer",
+              background: "transparent",
+              border: "none",
+              outline: "none",
+              fontSize: "14px",
+              color: "#1A2E3F",
+              width: "100%",
               fontFamily: "DM Sans, sans-serif",
-              boxShadow: "0 1px 4px rgba(43,76,109,0.07)",
             }}
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2B4C6D"
-              strokeWidth="2"
-              strokeLinecap="round"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: "#7A8FA3",
+                fontSize: "18px",
+                padding: "0",
+                lineHeight: 1,
+              }}
             >
-              <path d="M3 6h18M7 12h10M11 18h2" />
-            </svg>
-            Filter
-          </button>
+              ×
+            </button>
+          )}
         </div>
-
-        <MasonryGrid />
       </div>
+
+      {/* Section header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "16px 20px 10px",
+        }}
+      >
+        <h2
+          style={{
+            fontFamily: "'Cormorant Garamond', Georgia, serif",
+            fontStyle: "italic",
+            fontWeight: 700,
+            fontSize: "22px",
+            color: "#2B4C6D",
+            margin: 0,
+          }}
+        >
+          Trending right now
+        </h2>
+
+        {/* Filter button */}
+        <button
+          onClick={() => setFilterOpen(true)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "8px 16px",
+            borderRadius: "22px",
+            border: "1.5px solid rgba(43,76,109,0.15)",
+            background: "#fff",
+            color: "#2B4C6D",
+            fontSize: "13px",
+            fontWeight: 500,
+            cursor: "pointer",
+            fontFamily: "DM Sans, sans-serif",
+            boxShadow: "0 1px 4px rgba(43,76,109,0.07)",
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#2B4C6D"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="M3 6h18M7 12h10M11 18h2" />
+          </svg>
+          Filter
+        </button>
+      </div>
+      <MasonryGrid
+        searchQuery={searchQuery}
+        filterCategory={activeCategory}
+        filterVibes={activeVibes}
+        filterPriceMin={priceMin ? Number(priceMin) : undefined}
+        filterPriceMax={priceMax ? Number(priceMax) : undefined}
+        filterCondition={conditionFilter}
+      />
 
       {/* Filter Panel */}
       {filterOpen && (
@@ -110,7 +178,6 @@ export default function HomePage() {
               animation: "slideUp 0.28s ease",
             }}
           >
-            {/* Handle */}
             <div
               style={{
                 width: "36px",
@@ -134,31 +201,146 @@ export default function HomePage() {
               Filter items
             </h3>
 
-            {/* Aesthetic */}
-            <FilterSection label="Aesthetic">
-              {[
-                "🌸 Kawaii",
-                "🎀 Coquette",
-                "📚 Academia",
-                "🕯️ Cottagecore",
-                "🇰🇷 Korean",
-                "🇯🇵 Japanese",
-                "🎨 Art",
-                "🌊 Coastal",
-                "🫧 Y2K",
-              ].map((c) => (
-                <Chip key={c} label={c} />
-              ))}
-            </FilterSection>
+            {/* Category */}
+            <div style={{ marginBottom: "20px" }}>
+              <p
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  color: "#7A8FA3",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "10px",
+                  fontFamily: "DM Sans, sans-serif",
+                }}
+              >
+                Category
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
+                {[
+                  { id: "fashion", label: "👗 Fashion" },
+                  { id: "accessories", label: "👜 Accessories" },
+                  { id: "skincare", label: "🌸 Skincare" },
+                  { id: "home", label: "🏠 Home & Decor" },
+                  { id: "stationery", label: "📚 Stationery" },
+                  { id: "kfashion", label: "🇰🇷 K-Fashion" },
+                  { id: "trending", label: "✨ Trending" },
+                ].map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() =>
+                      setActiveCategory((prev) =>
+                        prev === cat.id ? "" : cat.id,
+                      )
+                    }
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: "22px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      border: "1.5px solid",
+                      cursor: "pointer",
+                      fontFamily: "DM Sans, sans-serif",
+                      transition: "all 0.15s",
+                      borderColor:
+                        activeCategory === cat.id
+                          ? "#2B4C6D"
+                          : "rgba(43,76,109,0.15)",
+                      background:
+                        activeCategory === cat.id ? "#2B4C6D" : "#F9FAFB",
+                      color: activeCategory === cat.id ? "#fff" : "#2B4C6D",
+                    }}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Vibe */}
+            <div style={{ marginBottom: "20px" }}>
+              <p
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  color: "#7A8FA3",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "10px",
+                  fontFamily: "DM Sans, sans-serif",
+                }}
+              >
+                Aesthetic / Vibe
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
+                {[
+                  "🌸 Kawaii",
+                  "🎀 Coquette",
+                  "📚 Academia",
+                  "🕯️ Cottagecore",
+                  "🇰🇷 Korean",
+                  "🎨 Art",
+                  "🌊 Coastal",
+                  "🫧 Y2K",
+                ].map((v) => (
+                  <button
+                    key={v}
+                    onClick={() =>
+                      setActiveVibes((prev) =>
+                        prev.includes(v)
+                          ? prev.filter((x) => x !== v)
+                          : [...prev, v],
+                      )
+                    }
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: "22px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      border: "1.5px solid",
+                      cursor: "pointer",
+                      fontFamily: "DM Sans, sans-serif",
+                      transition: "all 0.15s",
+                      borderColor: activeVibes.includes(v)
+                        ? "#2B4C6D"
+                        : "rgba(43,76,109,0.15)",
+                      background: activeVibes.includes(v)
+                        ? "#2B4C6D"
+                        : "#F9FAFB",
+                      color: activeVibes.includes(v) ? "#fff" : "#2B4C6D",
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Price */}
-            <FilterSection label="Price range (₹)">
+            <div style={{ marginBottom: "20px" }}>
+              <p
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  color: "#7A8FA3",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "10px",
+                  fontFamily: "DM Sans, sans-serif",
+                }}
+              >
+                Price range (₹)
+              </p>
               <div
                 style={{ display: "flex", gap: "10px", alignItems: "center" }}
               >
                 <input
+                  id="priceMin"
+                  name="priceMin"
                   placeholder="Min"
                   type="number"
+                  value={priceMin}
+                  onChange={(e) => setPriceMin(e.target.value)}
                   style={{
                     flex: 1,
                     padding: "10px 14px",
@@ -171,8 +353,12 @@ export default function HomePage() {
                 />
                 <span style={{ color: "#7A8FA3" }}>—</span>
                 <input
+                  id="priceMax"
+                  name="priceMax"
                   placeholder="Max"
                   type="number"
+                  value={priceMax}
+                  onChange={(e) => setPriceMax(e.target.value)}
                   style={{
                     flex: 1,
                     padding: "10px 14px",
@@ -184,19 +370,68 @@ export default function HomePage() {
                   }}
                 />
               </div>
-            </FilterSection>
+            </div>
 
-            {/* Freshness */}
-            <FilterSection label="Freshness">
-              {["Under 5 months", "Any age"].map((c) => (
-                <Chip key={c} label={c} defaultOn={c === "Under 5 months"} />
-              ))}
-            </FilterSection>
+            {/* Condition */}
+            <div style={{ marginBottom: "20px" }}>
+              <p
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  color: "#7A8FA3",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "10px",
+                  fontFamily: "DM Sans, sans-serif",
+                }}
+              >
+                Condition
+              </p>
+              <div style={{ display: "flex", gap: "7px" }}>
+                {[
+                  { id: "individual", label: "✓ Pre-owned" },
+                  { id: "business", label: "✨ New" },
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() =>
+                      setConditionFilter((prev) => (prev === c.id ? "" : c.id))
+                    }
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: "22px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      border: "1.5px solid",
+                      cursor: "pointer",
+                      fontFamily: "DM Sans, sans-serif",
+                      transition: "all 0.15s",
+                      borderColor:
+                        conditionFilter === c.id
+                          ? "#2B4C6D"
+                          : "rgba(43,76,109,0.15)",
+                      background:
+                        conditionFilter === c.id ? "#2B4C6D" : "#F9FAFB",
+                      color: conditionFilter === c.id ? "#fff" : "#2B4C6D",
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Buttons */}
             <div style={{ display: "flex", gap: "10px", marginTop: "22px" }}>
               <button
-                onClick={() => setFilterOpen(false)}
+                onClick={() => {
+                  setActiveCategory("");
+                  setActiveVibes([]);
+                  setPriceMin("");
+                  setPriceMax("");
+                  setConditionFilter("");
+                  setFilterOpen(false);
+                }}
                 style={{
                   padding: "12px 20px",
                   borderRadius: "8px",

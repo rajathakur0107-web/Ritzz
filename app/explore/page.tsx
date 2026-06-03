@@ -305,9 +305,10 @@ export default function ExplorePage() {
                     alt={post.caption || "Pin"}
                     style={{
                       width: "100%",
-                      aspectRatio: aspect,
-                      objectFit: "cover",
+                      height: "auto",
                       display: "block",
+                      objectFit: "contain",
+                      background: "#F9FAFB",
                     }}
                   />
                 ) : post.video_url ? (
@@ -409,7 +410,8 @@ export default function ExplorePage() {
                   alt={selectedPost.caption || "Pin"}
                   style={{
                     width: "100%",
-                    maxHeight: "70vh",
+                    height: "auto",
+                    maxHeight: "80vh",
                     objectFit: "contain",
                     background: "#F9FAFB",
                     display: "block",

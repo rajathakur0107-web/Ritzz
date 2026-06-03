@@ -6,10 +6,10 @@ import { supabase } from "@/lib/supabase";
 export default function AuthPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [handle, setHandle] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -22,7 +22,7 @@ export default function AuthPage() {
       setError("Please enter email and password");
       return;
     }
-    if (mode === "signup" && (!name || !handle)) {
+    if (mode === "signup" && !name) {
       setError("Please fill in all fields");
       return;
     }
@@ -30,13 +30,18 @@ export default function AuthPage() {
     setLoading(true);
     try {
       if (mode === "signup") {
+        const autoHandle =
+          name
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "")
+            .slice(0, 20) + Math.floor(Math.random() * 999);
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             data: {
               name,
-              handle: handle.toLowerCase().replace(/[^a-z0-9]/g, ""),
+              handle: autoHandle,
             },
           },
         });
@@ -201,31 +206,6 @@ export default function AuthPage() {
                     style={inp}
                   />
                 </div>
-                <div>
-                  <label style={lbl}>Store handle</label>
-                  <input
-                    value={handle}
-                    onChange={(e) =>
-                      setHandle(
-                        e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""),
-                      )
-                    }
-                    type="text"
-                    placeholder="e.g. bloomco"
-                    style={inp}
-                  />
-                  {handle.length > 0 && (
-                    <p
-                      style={{
-                        fontSize: "11px",
-                        color: "#4173B0",
-                        marginTop: "5px",
-                      }}
-                    >
-                      Your store → ritzz.app/store/@{handle}
-                    </p>
-                  )}
-                </div>
               </>
             )}
 
@@ -242,16 +222,37 @@ export default function AuthPage() {
 
             <div>
               <label style={lbl}>Password</label>
-              <input
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                type="password"
-                placeholder="Min 6 characters"
-                style={inp}
-                onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-              />
+              <div style={{ position: "relative" }}>
+                <input
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Min 6 characters"
+                  style={{ ...inp, paddingRight: "44px" }}
+                  onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: "absolute",
+                    right: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    padding: "0",
+                    color: "#7A8FA3",
+                    fontSize: "16px",
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                >
+                  {showPassword ? "🙈" : "👁"}
+                </button>
+              </div>
             </div>
-
             {/* Remember me + Forgot password — only show on login */}
             {mode === "login" && (
               <div
@@ -383,6 +384,12 @@ export default function AuthPage() {
             {/* Google sign in */}
             <button
               type="button"
+              onClick={async () => {
+                await supabase.auth.signInWithOAuth({
+                  provider: "google",
+                  options: { redirectTo: `${window.location.origin}/` },
+                });
+              }}
               style={{
                 width: "100%",
                 background: "#fff",

@@ -78,6 +78,8 @@ export default function PinCard(props: PinCardProps) {
             <img
               src={image}
               alt={title}
+              loading="lazy"
+              decoding="async"
               style={{
                 width: "100%",
                 height: "auto",
@@ -188,9 +190,7 @@ export default function PinCard(props: PinCardProps) {
               ₹{price.toLocaleString("en-IN")}
             </div>
             {seller && (
-              <div style={{ fontSize: "10px", color: "#7A8FA3" }}>
-                @{seller}
-              </div>
+              <div style={{ fontSize: "10px", color: "#7A8FA3" }}>{seller}</div>
             )}
           </div>
           {isFreshItem && (

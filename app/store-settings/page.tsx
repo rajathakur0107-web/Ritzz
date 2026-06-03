@@ -20,6 +20,7 @@ function StoreSettingsContent() {
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [themeColor, setThemeColor] = useState("#2B4C6D");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [success, setSuccess] = useState("");
@@ -52,6 +53,7 @@ function StoreSettingsContent() {
         setBio(store.bio || "");
         setAvatarUrl(store.avatar_url || "");
         setHandle(store.handle || "");
+        setThemeColor(store.theme_color || "#2B4C6D");
       }
 
       // ── Load items for this seller ──
@@ -113,12 +115,15 @@ function StoreSettingsContent() {
     }
     setSaving(true);
 
+    // Update stores table
     const { error: err } = await supabase
       .from("stores")
       .update({
         name: name.trim(),
         bio: bio.trim(),
         avatar_url: avatarUrl,
+        handle: handle.trim(),
+        theme_color: themeColor,
       })
       .eq("id", storeId);
 
@@ -127,6 +132,18 @@ function StoreSettingsContent() {
       setSaving(false);
       return;
     }
+
+    // Also update profiles.handle so store URL stays consistent
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await supabase
+        .from("profiles")
+        .update({ handle: handle.trim() })
+        .eq("id", user.id);
+    }
+
     setSuccess("Store updated!");
     setTimeout(() => setSuccess(""), 3000);
     setSaving(false);
@@ -258,23 +275,7 @@ function StoreSettingsContent() {
           Store settings
         </span>
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <button
-            onClick={() => router.push("/orders")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "10px",
-              fontSize: "12px",
-              fontWeight: 600,
-              background: ordersView ? "#4173B0" : "#EEF4FB",
-              color: ordersView ? "#fff" : "#4173B0",
-              border: "none",
-              cursor: "pointer",
-              fontFamily: "DM Sans, sans-serif",
-            }}
-          >
-            {`📦 Orders (${orders.length})`}
-          </button>
-          {handle && !ordersView && (
+          {handle && (
             <Link
               href={`/store/${handle}`}
               style={{
@@ -284,7 +285,7 @@ function StoreSettingsContent() {
                 textDecoration: "none",
               }}
             >
-              View store →
+              View store
             </Link>
           )}
         </div>
@@ -387,38 +388,136 @@ function StoreSettingsContent() {
             style={{ display: "flex", flexDirection: "column", gap: "14px" }}
           >
             <div>
-              <label style={lbl}>Store name *</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Bloom & Co."
-                style={inp}
-              />
-            </div>
-            <div>
-              <label style={lbl}>Store bio</label>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Tell buyers about your store — what you sell, your style, location…"
-                rows={3}
-                style={{ ...inp, resize: "vertical" as any }}
-              />
-            </div>
-            <div>
-              <label style={lbl}>Your store link</label>
+              <label style={lbl}>Store theme colour</label>
               <div
                 style={{
-                  padding: "11px 14px",
-                  borderRadius: "12px",
-                  background: "#F9FAFB",
-                  border: "1.5px solid #E5E7EB",
-                  fontSize: "13px",
-                  color: "#7A8FA3",
+                  display: "flex",
+                  gap: "10px",
+                  alignItems: "center",
+                  flexWrap: "wrap" as const,
                 }}
               >
-                ritzz.app/store/@{handle}
+                {[
+                  "#2B4C6D",
+                  "#EB8861",
+                  "#EABCB5",
+                  "#4173B0",
+                  "#EDCE7A",
+                  "#16a34a",
+                  "#7C3AED",
+                  "#DC2626",
+                  "#0F172A",
+                  "#BE185D",
+                ].map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setThemeColor(color)}
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "50%",
+                      background: color,
+                      border: "none",
+                      cursor: "pointer",
+                      outline:
+                        themeColor === color ? `3px solid ${color}` : "none",
+                      outlineOffset: "2px",
+                      boxShadow:
+                        themeColor === color
+                          ? `0 0 0 2px #fff, 0 0 0 4px ${color}`
+                          : "0 1px 4px rgba(0,0,0,0.15)",
+                      transition: "all 0.15s",
+                      flexShrink: 0,
+                    }}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={themeColor}
+                  onChange={(e) => setThemeColor(e.target.value)}
+                  title="Custom colour"
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    border: "2px solid #E5E7EB",
+                    cursor: "pointer",
+                    padding: "2px",
+                    background: "none",
+                  }}
+                />
               </div>
+              <div
+                style={{
+                  marginTop: "8px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+              >
+                <div
+                  style={{
+                    width: "100%",
+                    height: "32px",
+                    borderRadius: "8px",
+                    background: `linear-gradient(90deg, ${themeColor}, ${themeColor}88)`,
+                  }}
+                />
+              </div>
+              <div
+                style={{ fontSize: "11px", color: "#7A8FA3", marginTop: "4px" }}
+              >
+                This colour shows as your store background
+              </div>
+            </div>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Bloom & Co."
+              style={inp}
+            />
+          </div>
+          <div>
+            <label style={lbl}>Store bio</label>
+            <textarea
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Tell buyers about your store — what you sell, your style, location…"
+              rows={3}
+              style={{ ...inp, resize: "vertical" as any }}
+            />
+          </div>
+          <div>
+            <label style={lbl}>Store handle</label>
+            <div style={{ position: "relative" }}>
+              <input
+                value={handle}
+                onChange={async (e) => {
+                  const newHandle = e.target.value
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]/g, "");
+                  setHandle(newHandle);
+                }}
+                placeholder="yourstorehandle"
+                style={{ ...inp, paddingLeft: "14px" }}
+              />
+            </div>
+            {handle && (
+              <div
+                style={{
+                  fontSize: "11px",
+                  color: "#4173B0",
+                  marginTop: "5px",
+                }}
+              >
+                Your store → ritzz.app/store/@{handle}
+              </div>
+            )}
+            <div
+              style={{ fontSize: "11px", color: "#7A8FA3", marginTop: "3px" }}
+            >
+              Only lowercase letters and numbers · no spaces
             </div>
           </div>
 
@@ -524,7 +623,7 @@ function StoreSettingsContent() {
                 textDecoration: "none",
               }}
             >
-              + Add item
+              Add item
             </Link>
           </div>
 
@@ -550,7 +649,7 @@ function StoreSettingsContent() {
                   textDecoration: "none",
                 }}
               >
-                List your first item →
+                List your first item
               </Link>
             </div>
           ) : (

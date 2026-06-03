@@ -10,6 +10,8 @@ function CheckoutContent() {
   const searchParams = useSearchParams();
   const itemId = searchParams.get("item");
   const fromCart = searchParams.get("from") === "cart";
+  const qtyParam = parseInt(searchParams.get("qty") || "1", 10);
+  const sizeParam = searchParams.get("size") || "";
 
   const [checkoutItems, setCheckoutItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +59,12 @@ function CheckoutContent() {
     load();
   }, [itemId, fromCart]);
 
-  const total = checkoutItems.reduce((sum, i) => sum + Number(i.price || 0), 0);
+  const total = fromCart
+    ? checkoutItems.reduce((sum, i) => sum + Number(i.price || 0), 0)
+    : checkoutItems.reduce(
+        (sum, i) => sum + Number(i.price || 0) * qtyParam,
+        0,
+      );
 
   async function placeOrder() {
     setError("");
@@ -292,6 +299,8 @@ function CheckoutContent() {
                   }}
                 >
                   @{item.profiles?.handle}
+                  {sizeParam && ` · Size: ${sizeParam}`}
+                  {qtyParam > 1 && ` · Qty: ${qtyParam}`}
                 </div>
                 <div
                   style={{
@@ -301,7 +310,10 @@ function CheckoutContent() {
                     marginTop: "3px",
                   }}
                 >
-                  ₹{Number(item.price).toLocaleString("en-IN")}
+                  ₹
+                  {(
+                    Number(item.price) * (fromCart ? 1 : qtyParam)
+                  ).toLocaleString("en-IN")}
                 </div>
               </div>
             </div>

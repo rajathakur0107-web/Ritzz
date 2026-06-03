@@ -20,6 +20,7 @@ export default function StorePage({
   const [copied, setCopied] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [followerId, setFollowerId] = useState<string | null>(null);
   const [deliveredCount, setDeliveredCount] = useState(0);
 
   useEffect(() => {
@@ -27,7 +28,9 @@ export default function StorePage({
       try {
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("*, stores(name, bio, avatar_url, handle)")
+          .select(
+            "*, stores(name, bio, avatar_url, handle, rating_avg, rating_count, theme_color)",
+          )
           .eq("handle", handle)
           .single();
         if (profileError) {
@@ -41,15 +44,19 @@ export default function StorePage({
             : profile.stores;
           setStore({
             ...profile,
-            name: storeData?.name || profile.name,
-            bio: storeData?.bio || profile.bio,
-            avatar_url: storeData?.avatar_url || profile.avatar_url,
+            name: storeData?.name || profile.name || "",
+            bio: storeData?.bio || profile.bio || "",
+            avatar_url: storeData?.avatar_url || profile.avatar_url || "",
+            rating_avg: storeData?.rating_avg || 0,
+            rating_count: storeData?.rating_count || 0,
+            theme_color: storeData?.theme_color || "#2B4C6D",
           });
           const { data: storeItems, error: itemsError } = await supabase
             .from("items")
             .select("*")
             .eq("seller_id", profile.id)
             .eq("is_removed", false)
+            .eq("listing_mode", "business")
             .order("listed_at", { ascending: false });
 
           if (itemsError) {
@@ -62,11 +69,37 @@ export default function StorePage({
             .eq("seller_id", profile.id)
             .eq("status", "delivered");
           setDeliveredCount(ordersData?.length || 0);
-
+          // Get real follower count from followers table
+          const { count: followerCount } = await supabase
+            .from("followers")
+            .select("id", { count: "exact", head: true })
+            .eq("following_id", profile.id);
+          setStore((prev: any) => ({
+            ...prev,
+            followers_count: followerCount || 0,
+          }));
+          const { count } = await supabase
+            .from("followers")
+            .select("id", { count: "exact", head: true })
+            .eq("following_id", profile.id);
+          setStore((prev: any) => ({ ...prev, followers_count: count || 0 }));
           const {
             data: { user },
           } = await supabase.auth.getUser();
-          if (user && user.id === profile.id) setIsOwner(true);
+          if (user && user.id === profile.id) {
+            setIsOwner(true);
+          } else if (user) {
+            const { data: followData } = await supabase
+              .from("followers")
+              .select("id")
+              .eq("follower_id", user.id)
+              .eq("following_id", profile.id)
+              .maybeSingle();
+            if (followData) {
+              setFollowing(true);
+              setFollowerId(followData.id);
+            }
+          }
         }
       } catch (err) {
         console.error("Store load crash:", err);
@@ -123,7 +156,7 @@ export default function StorePage({
         <div style={{ fontSize: "40px" }}>🌸</div>
         <p style={{ color: "#2B4C6D", fontWeight: 600 }}>Store not found</p>
         <Link href="/" style={{ color: "#4173B0", fontSize: "13px" }}>
-          ← Back to home
+          Back to home
         </Link>
       </div>
     );
@@ -207,7 +240,9 @@ export default function StorePage({
       {/* Store hero */}
       <div
         style={{
-          background: "linear-gradient(160deg, #2B4C6D 0%, #3562a0 100%)",
+          background: store.theme_color
+            ? `linear-gradient(160deg, ${store.theme_color} 0%, ${store.theme_color}CC 100%)`
+            : "linear-gradient(160deg, #2B4C6D 0%, #3562a0 100%)",
           padding: "28px 20px 24px",
           position: "relative",
           overflow: "hidden",
@@ -269,17 +304,8 @@ export default function StorePage({
             margin: "0 0 4px",
           }}
         >
-          {store.name || `@${handle}`}
+          {store.name}
         </h1>
-        <p
-          style={{
-            color: "rgba(195,215,234,0.8)",
-            fontSize: "12px",
-            margin: "0 0 8px",
-          }}
-        >
-          @{handle}
-        </p>
         {store.bio && (
           <p
             style={{
@@ -341,8 +367,8 @@ export default function StorePage({
         {[
           [String(items.length), "Listings"],
           [String(deliveredCount), isOwner ? "Orders" : "Sales"],
-          ["4.9★", "Rating"],
-          ["0", "Followers"],
+          [store.rating_avg ? `${store.rating_avg}★` : "—", "Rating"],
+          [String(store.followers_count ?? 0), "Followers"],
         ].map(([n, l], i, arr) => (
           <div
             key={l}
@@ -386,7 +412,46 @@ export default function StorePage({
           }}
         >
           <button
-            onClick={() => setFollowing(!following)}
+            onClick={async () => {
+              const {
+                data: { user },
+              } = await supabase.auth.getUser();
+              if (!user) {
+                router.push("/auth");
+                return;
+              }
+              if (!following) {
+                const { data } = await supabase
+                  .from("followers")
+                  .insert({ follower_id: user.id, following_id: store.id })
+                  .select("id")
+                  .single();
+                if (data) {
+                  setFollowerId(data.id);
+                  setFollowing(true);
+                  setStore((prev: any) => ({
+                    ...prev,
+                    followers_count: (prev.followers_count || 0) + 1,
+                  }));
+                }
+              } else {
+                if (followerId) {
+                  await supabase
+                    .from("followers")
+                    .delete()
+                    .eq("id", followerId);
+                  setFollowerId(null);
+                  setFollowing(false);
+                  setStore((prev: any) => ({
+                    ...prev,
+                    followers_count: Math.max(
+                      (prev.followers_count || 1) - 1,
+                      0,
+                    ),
+                  }));
+                }
+              }
+            }}
             style={{
               width: "100%",
               padding: "12px",
@@ -401,7 +466,7 @@ export default function StorePage({
               transition: "all 0.18s",
             }}
           >
-            {following ? "✓ Following" : "+ Follow store"}
+            {following ? "✓ Following" : "Follow store"}
           </button>
         </div>
       )}
@@ -502,7 +567,8 @@ export default function StorePage({
                         style={{
                           width: "100%",
                           height: "100%",
-                          objectFit: "cover",
+                          objectFit: "contain",
+                          background: "#F9FAFB",
                           opacity: item.is_sold ? 0.5 : 1,
                         }}
                       />

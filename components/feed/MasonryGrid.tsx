@@ -156,7 +156,21 @@ const CATEGORY_BG: Record<string, string> = {
   default: "#F3F4F6",
 };
 
-export default function MasonryGrid() {
+export default function MasonryGrid({
+  searchQuery = "",
+  filterCategory = "",
+  filterVibes = [],
+  filterPriceMin,
+  filterPriceMax,
+  filterCondition = "",
+}: {
+  searchQuery?: string;
+  filterCategory?: string;
+  filterVibes?: string[];
+  filterPriceMin?: number;
+  filterPriceMax?: number;
+  filterCondition?: string;
+}) {
   const [pins, setPins] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -236,41 +250,118 @@ export default function MasonryGrid() {
         className="masonry-wrap"
         style={{ columns: "160px", columnGap: "12px" }}
       >
-        {pins.map((pin: any, i: number) => {
-          const isReal = !!pin.profiles;
-          const cat = pin.category || "default";
-          return (
+        {searchQuery.trim() &&
+          pins.filter((pin) => {
+            const q = searchQuery.toLowerCase().trim();
+            return (
+              pin.title?.toLowerCase().includes(q) ||
+              pin.category?.toLowerCase().includes(q) ||
+              (
+                pin._storeName ||
+                (pin.profiles as any)?.name ||
+                pin.seller ||
+                ""
+              )
+                .toLowerCase()
+                .includes(q)
+            );
+          }).length === 0 && (
             <div
-              key={pin.id || i}
-              style={{ breakInside: "avoid", marginBottom: "12px" }}
+              style={{
+                columnSpan: "all" as const,
+                textAlign: "center",
+                padding: "48px 20px",
+                fontFamily: "DM Sans, sans-serif",
+              }}
             >
-              <PinCard
-                id={String(pin.id)}
-                title={pin.title}
-                price={Number(pin.price)}
-                category={cat}
-                emoji={
-                  pin.emoji || CATEGORY_EMOJI[cat] || CATEGORY_EMOJI.default
-                }
-                bg={pin.bg || CATEGORY_BG[cat] || CATEGORY_BG.default}
-                seller={
-                  isReal
-                    ? pin.listing_mode === "business"
-                      ? pin._storeName || (pin.profiles as any)?.name || ""
-                      : (pin.profiles as any)?.name || ""
-                    : pin.seller
-                }
-                image={pin.images?.[0] || undefined}
-                isFreshItem={
-                  isReal ? pin.is_fresh === true : pin.isFreshItem === true
-                }
-                isNewItem={
-                  isReal ? pin.is_fresh !== true && pin.is_sold !== true : false
-                }
-              />
+              <div style={{ fontSize: "40px", marginBottom: "10px" }}>🔍</div>
+              <div
+                style={{
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  color: "#2B4C6D",
+                  marginBottom: "6px",
+                }}
+              >
+                No results for "{searchQuery}"
+              </div>
+              <div style={{ fontSize: "13px", color: "#7A8FA3" }}>
+                Try searching for a category, item name, or store
+              </div>
             </div>
-          );
-        })}
+          )}
+        {pins
+          .filter((pin: any) => {
+            // Search filter
+            if (searchQuery.trim()) {
+              const q = searchQuery.toLowerCase().trim();
+              const titleMatch = pin.title?.toLowerCase().includes(q);
+              const categoryMatch = pin.category?.toLowerCase().includes(q);
+              const sellerMatch = (
+                pin._storeName ||
+                (pin.profiles as any)?.name ||
+                pin.seller ||
+                ""
+              )
+                .toLowerCase()
+                .includes(q);
+              if (!titleMatch && !categoryMatch && !sellerMatch) return false;
+            }
+            // Category filter
+            if (filterCategory && pin.category !== filterCategory) return false;
+            // Price filter
+            if (
+              filterPriceMin !== undefined &&
+              Number(pin.price) < filterPriceMin
+            )
+              return false;
+            if (
+              filterPriceMax !== undefined &&
+              Number(pin.price) > filterPriceMax
+            )
+              return false;
+            // Condition filter
+            if (filterCondition && pin.listing_mode !== filterCondition)
+              return false;
+            return true;
+          })
+          .map((pin: any, i: number) => {
+            const isReal = !!pin.profiles;
+            const cat = pin.category || "default";
+            return (
+              <div
+                key={pin.id || i}
+                style={{ breakInside: "avoid", marginBottom: "12px" }}
+              >
+                <PinCard
+                  id={String(pin.id)}
+                  title={pin.title}
+                  price={Number(pin.price)}
+                  category={cat}
+                  emoji={
+                    pin.emoji || CATEGORY_EMOJI[cat] || CATEGORY_EMOJI.default
+                  }
+                  bg={pin.bg || CATEGORY_BG[cat] || CATEGORY_BG.default}
+                  seller={
+                    isReal
+                      ? pin.listing_mode === "business"
+                        ? pin._storeName || (pin.profiles as any)?.name || ""
+                        : (pin.profiles as any)?.name || ""
+                      : pin.seller
+                  }
+                  image={pin.images?.[0] || undefined}
+                  isFreshItem={
+                    isReal ? pin.is_fresh === true : pin.isFreshItem === true
+                  }
+                  isNewItem={
+                    isReal
+                      ? pin.is_fresh !== true && pin.is_sold !== true
+                      : false
+                  }
+                />
+              </div>
+            );
+          })}
       </div>
     </div>
   );

@@ -5,6 +5,103 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Copy, Check, Package, Heart, Store } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { formatPrice, timeAgo, isFresh } from "@/lib/utils";
+function RatingCard({
+  order,
+  onRated,
+}: {
+  order: any;
+  onRated: (orderId: string, rating: number) => void;
+}) {
+  const [hovered, setHovered] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [selected, setSelected] = useState(0);
+
+  async function submitRating(rating: number) {
+    setSubmitting(true);
+    setSelected(rating);
+
+    // Save rating on order
+    await supabase
+      .from("orders")
+      .update({
+        rating,
+        rated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id);
+
+    // Recalculate store avg — fetch all ratings for this seller
+    const { data: allRatings } = await supabase
+      .from("orders")
+      .select("rating")
+      .eq("seller_id", order.seller_id)
+      .not("rating", "is", null);
+
+    if (allRatings && allRatings.length > 0) {
+      const avg =
+        allRatings.reduce((sum: number, r: any) => sum + r.rating, 0) /
+        allRatings.length;
+      await supabase
+        .from("stores")
+        .update({
+          rating_avg: Math.round(avg * 10) / 10,
+          rating_count: allRatings.length,
+        })
+        .eq("seller_id", order.seller_id);
+    }
+
+    onRated(order.id, rating);
+    setSubmitting(false);
+  }
+
+  return (
+    <div
+      style={{
+        margin: "0 14px 14px",
+        background: "#FFFBEB",
+        borderRadius: "12px",
+        padding: "12px 14px",
+        border: "1px solid #FDE68A",
+      }}
+    >
+      <div
+        style={{
+          fontSize: "12px",
+          fontWeight: 600,
+          color: "#92400E",
+          marginBottom: "8px",
+        }}
+      >
+        ⭐ Rate your purchase
+      </div>
+      <div style={{ display: "flex", gap: "6px" }}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <button
+            key={star}
+            disabled={submitting}
+            onMouseEnter={() => setHovered(star)}
+            onMouseLeave={() => setHovered(0)}
+            onClick={() => submitRating(star)}
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              fontSize: "24px",
+              padding: "2px",
+              transition: "transform 0.1s",
+              transform: hovered >= star ? "scale(1.2)" : "scale(1)",
+              color: (hovered || selected) >= star ? "#F59E0B" : "#D1D5DB",
+            }}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      <div style={{ fontSize: "11px", color: "#7A8FA3", marginTop: "6px" }}>
+        Tap to rate · one rating per order
+      </div>
+    </div>
+  );
+}
 function OrdersTab() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -246,9 +343,370 @@ function OrdersTab() {
                 ))}
               </div>
             </div>
+
+            {/* Rate this purchase */}
+            {order.status === "delivered" && !order.rating && (
+              <RatingCard
+                order={order}
+                onRated={(orderId, rating) => {
+                  setOrders((prev) =>
+                    prev.map((o) => (o.id === orderId ? { ...o, rating } : o)),
+                  );
+                }}
+              />
+            )}
+
+            {/* Already rated */}
+            {order.rating && (
+              <div
+                style={{
+                  padding: "8px 14px 12px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                }}
+              >
+                <span style={{ fontSize: "11px", color: "#7A8FA3" }}>
+                  Your rating:
+                </span>
+                <span style={{ fontSize: "13px" }}>
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        color: i < order.rating ? "#F59E0B" : "#E5E7EB",
+                      }}
+                    >
+                      ★
+                    </span>
+                  ))}
+                </span>
+              </div>
+            )}
           </div>
         );
       })}
+    </div>
+  );
+}
+function CartTab() {
+  const router = useRouter();
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from("cart_items")
+        .select(`item_id, items:item_id(id, title, price, images, is_sold)`)
+        .eq("user_id", user.id);
+      setItems((data || []).map((r: any) => r.items).filter(Boolean));
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  if (loading)
+    return (
+      <div
+        style={{
+          padding: "40px",
+          textAlign: "center",
+          color: "#7A8FA3",
+          fontSize: "13px",
+        }}
+      >
+        Loading…
+      </div>
+    );
+
+  if (items.length === 0)
+    return (
+      <div style={{ textAlign: "center", padding: "40px 0" }}>
+        <div style={{ fontSize: "40px", marginBottom: "12px" }}>🛒</div>
+        <p
+          style={{
+            fontSize: "14px",
+            color: "#2B4C6D",
+            fontWeight: 600,
+            marginBottom: "6px",
+          }}
+        >
+          Your cart is empty
+        </p>
+        <Link
+          href="/"
+          style={{
+            color: "#4173B0",
+            fontSize: "13px",
+            textDecoration: "none",
+            fontWeight: 600,
+          }}
+        >
+          Browse items
+        </Link>
+      </div>
+    );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      {items.map((item: any) => (
+        <Link
+          key={item.id}
+          href={`/item/${item.id}`}
+          style={{ textDecoration: "none" }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              borderRadius: "12px",
+              border: "0.5px solid rgba(43,76,109,0.07)",
+              padding: "12px",
+              display: "flex",
+              gap: "12px",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                width: "56px",
+                height: "56px",
+                borderRadius: "10px",
+                background: "#F3F4F6",
+                overflow: "hidden",
+                flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {item.images?.[0] ? (
+                <img
+                  src={item.images[0]}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <span style={{ fontSize: "24px" }}>📦</span>
+              )}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "#2B4C6D",
+                  margin: "0 0 4px",
+                  overflow: "hidden",
+                  whiteSpace: "nowrap",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {item.title}
+              </p>
+              <span
+                style={{ fontSize: "13px", fontWeight: 700, color: "#4173B0" }}
+              >
+                ₹{Number(item.price).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <Link
+              href="/cart"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                fontSize: "11px",
+                fontWeight: 600,
+                padding: "6px 12px",
+                borderRadius: "8px",
+                background: "#EB8861",
+                color: "#fff",
+                textDecoration: "none",
+              }}
+            >
+              Checkout
+            </Link>
+          </div>
+        </Link>
+      ))}
+      <Link
+        href="/cart"
+        style={{
+          display: "block",
+          background: "#EB8861",
+          color: "#fff",
+          borderRadius: "14px",
+          padding: "13px",
+          fontSize: "14px",
+          fontWeight: 600,
+          textDecoration: "none",
+          textAlign: "center",
+          marginTop: "6px",
+        }}
+      >
+        Go to cart
+      </Link>
+    </div>
+  );
+}
+function SavedTab() {
+  const router = useRouter();
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from("saved_items")
+        .select(`item_id, items:item_id(id, title, price, images, is_sold)`)
+        .eq("user_id", user.id);
+      setItems((data || []).map((r: any) => r.items).filter(Boolean));
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  if (loading)
+    return (
+      <div
+        style={{
+          padding: "40px",
+          textAlign: "center",
+          color: "#7A8FA3",
+          fontSize: "13px",
+        }}
+      >
+        Loading…
+      </div>
+    );
+
+  if (items.length === 0)
+    return (
+      <div style={{ textAlign: "center", padding: "40px 0" }}>
+        <div style={{ fontSize: "40px", marginBottom: "12px" }}>🤍</div>
+        <p
+          style={{
+            fontSize: "14px",
+            color: "#2B4C6D",
+            fontWeight: 600,
+            marginBottom: "6px",
+          }}
+        >
+          No saved items yet
+        </p>
+        <Link
+          href="/"
+          style={{
+            color: "#4173B0",
+            fontSize: "13px",
+            textDecoration: "none",
+            fontWeight: 600,
+          }}
+        >
+          Browse the feed
+        </Link>
+      </div>
+    );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      {items.map((item: any) => (
+        <Link
+          key={item.id}
+          href={`/item/${item.id}`}
+          style={{ textDecoration: "none" }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              borderRadius: "12px",
+              border: "0.5px solid rgba(43,76,109,0.07)",
+              padding: "12px",
+              display: "flex",
+              gap: "12px",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                width: "56px",
+                height: "56px",
+                borderRadius: "10px",
+                background: "#F3F4F6",
+                overflow: "hidden",
+                flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {item.images?.[0] ? (
+                <img
+                  src={item.images[0]}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <span style={{ fontSize: "24px" }}>📦</span>
+              )}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "#2B4C6D",
+                  margin: "0 0 4px",
+                  overflow: "hidden",
+                  whiteSpace: "nowrap",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {item.title}
+              </p>
+              <span
+                style={{ fontSize: "13px", fontWeight: 700, color: "#4173B0" }}
+              >
+                ₹{Number(item.price).toLocaleString("en-IN")}
+              </span>
+            </div>
+            {item.is_sold ? (
+              <span
+                style={{
+                  fontSize: "9px",
+                  fontWeight: 600,
+                  padding: "4px 10px",
+                  borderRadius: "8px",
+                  background: "#FEF2F2",
+                  color: "#DC2626",
+                }}
+              >
+                Sold
+              </span>
+            ) : (
+              <span
+                style={{
+                  fontSize: "9px",
+                  fontWeight: 600,
+                  padding: "4px 10px",
+                  borderRadius: "8px",
+                  background: "#ECFDF5",
+                  color: "#2B7A4B",
+                }}
+              >
+                Available
+              </span>
+            )}
+          </div>
+        </Link>
+      ))}
     </div>
   );
 }
@@ -515,7 +973,7 @@ export default function ProfilePage() {
             borderTop: "1px solid rgba(43,76,109,0.06)",
           }}
         >
-          {["listings", "saved", "orders", "affiliate"].map((t) => (
+          {["listings", "saved", "orders", "cart"].map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -542,180 +1000,24 @@ export default function ProfilePage() {
       </div>
 
       <div style={{ padding: "14px", maxWidth: "600px", margin: "0 auto" }}>
-        {/* Store link */}
-        <div
-          style={{
-            background: "#2B4C6D",
-            borderRadius: "14px",
-            padding: "14px 16px",
-            marginBottom: "12px",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "10px",
-              color: "rgba(255,255,255,0.45)",
-              marginBottom: "3px",
-              textTransform: "uppercase",
-              letterSpacing: "0.5px",
-            }}
-          >
-            Your store link
-          </div>
-          <div
-            style={{
-              fontSize: "13px",
-              color: "#EDCE7A",
-              fontWeight: 500,
-              marginBottom: "10px",
-            }}
-          >
-            ritzz.app/store/@{profile?.handle}
-          </div>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button
-              onClick={copyStoreLink}
-              style={{
-                flex: 1,
-                padding: "8px",
-                borderRadius: "20px",
-                background: "rgba(255,255,255,0.12)",
-                color: "#fff",
-                border: "none",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-                fontFamily: "DM Sans, sans-serif",
-              }}
-            >
-              {copied ? "✓ Copied!" : "Copy link"}
-            </button>
-            <Link
-              href={`/store/${profile?.handle}`}
-              style={{
-                flex: 1,
-                padding: "8px",
-                borderRadius: "20px",
-                background: "#EB8861",
-                color: "#fff",
-                fontSize: "12px",
-                fontWeight: 600,
-                textDecoration: "none",
-                textAlign: "center",
-              }}
-            >
-              View store →
-            </Link>
-          </div>
-        </div>
-
-        <Link
-          href="/sell"
-          style={{
-            display: "block",
-            background: "#4173B0",
-            color: "#fff",
-            borderRadius: "14px",
-            padding: "13px",
-            fontSize: "14px",
-            fontWeight: 600,
-            textDecoration: "none",
-            textAlign: "center",
-            marginBottom: "16px",
-          }}
-        >
-          + List a new item
-        </Link>
-
-        {/* Affiliate tab */}
         {tab === "listings" && (
-          <div
+          <Link
+            href="/sell"
             style={{
-              background: "#2B4C6D",
-              borderRadius: "16px",
-              padding: "16px",
+              display: "block",
+              background: "#4173B0",
+              color: "#fff",
+              borderRadius: "14px",
+              padding: "13px",
+              fontSize: "14px",
+              fontWeight: 600,
+              textDecoration: "none",
+              textAlign: "center",
+              marginBottom: "16px",
             }}
           >
-            <div
-              style={{
-                fontSize: "10px",
-                color: "rgba(255,255,255,0.45)",
-                marginBottom: "4px",
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
-            >
-              Your affiliate link
-            </div>
-            <div
-              style={{
-                fontSize: "13px",
-                color: "#EDCE7A",
-                fontWeight: 500,
-                marginBottom: "12px",
-              }}
-            >
-              ritzz.app/?ref={profile?.handle}
-            </div>
-            <div style={{ display: "flex", gap: "16px", marginBottom: "12px" }}>
-              {[
-                ["342", "Clicks"],
-                ["28", "Conversions"],
-                ["₹840", "Earnings"],
-              ].map(([v, l]) => (
-                <div key={l}>
-                  <div
-                    style={{ fontSize: "17px", fontWeight: 600, color: "#fff" }}
-                  >
-                    {v}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "10px",
-                      color: "rgba(255,255,255,0.45)",
-                    }}
-                  >
-                    {l}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                onClick={copyStoreLink}
-                style={{
-                  flex: 1,
-                  padding: "9px",
-                  borderRadius: "20px",
-                  background: "rgba(255,255,255,0.12)",
-                  color: "#fff",
-                  border: "none",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  fontFamily: "DM Sans, sans-serif",
-                }}
-              >
-                Copy link
-              </button>
-              <button
-                style={{
-                  flex: 1,
-                  padding: "9px",
-                  borderRadius: "20px",
-                  background: "#EB8861",
-                  color: "#fff",
-                  border: "none",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  fontFamily: "DM Sans, sans-serif",
-                }}
-              >
-                Share on Instagram →
-              </button>
-            </div>
-          </div>
+            List a new item
+          </Link>
         )}
 
         {/* Listings tab */}
@@ -745,7 +1047,7 @@ export default function ProfilePage() {
                     fontWeight: 600,
                   }}
                 >
-                  List your first item →
+                  List your first item
                 </Link>
               </div>
             ) : (
@@ -836,34 +1138,9 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {tab === "saved" && (
-          <div style={{ textAlign: "center", padding: "40px 0" }}>
-            <div style={{ fontSize: "40px", marginBottom: "12px" }}>🤍</div>
-            <p
-              style={{
-                fontSize: "14px",
-                color: "#2B4C6D",
-                fontWeight: 600,
-                marginBottom: "6px",
-              }}
-            >
-              No saved items yet
-            </p>
-            <Link
-              href="/"
-              style={{
-                color: "#4173B0",
-                fontSize: "13px",
-                textDecoration: "none",
-                fontWeight: 600,
-              }}
-            >
-              Browse the feed →
-            </Link>
-          </div>
-        )}
-
+        {tab === "saved" && <SavedTab />}
         {tab === "orders" && <OrdersTab />}
+        {tab === "cart" && <CartTab />}
       </div>
     </div>
   );

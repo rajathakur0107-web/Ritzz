@@ -162,6 +162,9 @@ export default function ItemPage() {
   const [loading, setLoading] = useState(true);
   const [hearted, setHearted] = useState(false);
   const [added, setAdded] = useState(false);
+  const [selectedSize, setSelectedSize] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [showSizeChart, setShowSizeChart] = useState(false);
   const [imgIdx, setImgIdx] = useState(0);
 
   useEffect(() => {
@@ -177,6 +180,7 @@ export default function ItemPage() {
         )
         .eq("id", id)
         .single();
+      // selected_sizes and size_chart_url are included via * selector
       if (data && !error) {
         setItem(data);
         setSeller(data.profiles);
@@ -343,12 +347,13 @@ export default function ItemPage() {
           <div
             style={{
               width: "100%",
-              height: "300px",
+              flexShrink: 0,
+              height: "auto",
+              maxHeight: "680px",
+              objectFit: "contain",
+              objectPosition: "center center",
+              display: "block",
               background: "#F9FAFB",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "60px",
             }}
           >
             {d.emoji || "📦"}
@@ -360,24 +365,6 @@ export default function ItemPage() {
       <div
         style={{ padding: "18px 20px", maxWidth: "600px", margin: "0 auto" }}
       >
-        {/* Category badge */}
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "4px",
-            padding: "4px 10px",
-            borderRadius: "10px",
-            fontSize: "11px",
-            fontWeight: 600,
-            color: "#4173B0",
-            background: "#EEF4FB",
-            marginBottom: "10px",
-          }}
-        >
-          {d.category}
-        </div>
-
         {/* Title */}
         <h1
           style={{
@@ -429,7 +416,7 @@ export default function ItemPage() {
         {d.listing_mode === "business" && storeData ? (
           // ── BUSINESS: show store name + avatar, link to store ──
           <Link
-            href={`/store/${storeData.handle || sellerHandle}`}
+            href={`/store/${sellerHandle}`}
             style={{ textDecoration: "none" }}
           >
             <div
@@ -593,48 +580,206 @@ export default function ItemPage() {
           {d.description || "No description provided."}
         </p>
 
-        {/* Tags */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "7px",
-            marginBottom: "24px",
-          }}
-        >
-          {(d.tags || [d.category, d.location].filter(Boolean)).map(
-            (tag: string, i: number) => (
+        {/* Size selector + quantity — only for business items with sizes */}
+        {d.listing_mode === "business" && (
+          <div style={{ marginBottom: "20px" }}>
+            {/* Size selector */}
+            {d.selected_sizes && d.selected_sizes.length > 0 && (
+              <div style={{ marginBottom: "16px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: "10px",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#2B4C6D",
+                      letterSpacing: "0.5px",
+                    }}
+                  >
+                    SELECT SIZE
+                  </div>
+                  {d.size_chart_url && (
+                    <button
+                      onClick={() => setShowSizeChart(true)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        fontSize: "12px",
+                        color: "#4173B0",
+                        fontWeight: 600,
+                        fontFamily: "DM Sans, sans-serif",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      Size Chart
+                    </button>
+                  )}
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "8px",
+                    flexWrap: "wrap" as const,
+                  }}
+                >
+                  {d.selected_sizes.map((size: string) => (
+                    <button
+                      key={size}
+                      onClick={() => setSelectedSize(size)}
+                      style={{
+                        padding: "8px 16px",
+                        borderRadius: "22px",
+                        border: `1.5px solid ${selectedSize === size ? "#2B4C6D" : "#E5E7EB"}`,
+                        background: selectedSize === size ? "#2B4C6D" : "#fff",
+                        color: selectedSize === size ? "#fff" : "#2B4C6D",
+                        fontSize: "13px",
+                        fontWeight: 500,
+                        cursor: "pointer",
+                        fontFamily: "DM Sans, sans-serif",
+                        transition: "all 0.15s",
+                      }}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Quantity */}
+            <div style={{ marginBottom: "8px" }}>
               <div
-                key={i}
                 style={{
-                  padding: "6px 13px",
-                  borderRadius: "20px",
-                  fontSize: "11px",
-                  background: "#F9FAFB",
-                  border: "1px solid rgba(43,76,109,0.10)",
+                  fontSize: "12px",
+                  fontWeight: 700,
                   color: "#2B4C6D",
+                  letterSpacing: "0.5px",
+                  marginBottom: "10px",
                 }}
               >
-                {tag}
+                QUANTITY
               </div>
-            ),
-          )}
-          {d.location && (
-            <div
-              style={{
-                padding: "6px 13px",
-                borderRadius: "20px",
-                fontSize: "11px",
-                background: "#F9FAFB",
-                border: "1px solid rgba(43,76,109,0.10)",
-                color: "#2B4C6D",
-              }}
-            >
-              📍 {d.location}
+              <div style={{ display: "flex", alignItems: "center", gap: "0" }}>
+                <button
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "8px 0 0 8px",
+                    border: "1.5px solid #E5E7EB",
+                    borderRight: "none",
+                    background: "#fff",
+                    fontSize: "18px",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#2B4C6D",
+                    fontWeight: 500,
+                  }}
+                >
+                  −
+                </button>
+                <div
+                  style={{
+                    width: "44px",
+                    height: "36px",
+                    border: "1.5px solid #E5E7EB",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "14px",
+                    fontWeight: 600,
+                    color: "#2B4C6D",
+                  }}
+                >
+                  {quantity}
+                </div>
+                <button
+                  onClick={() => setQuantity((q) => q + 1)}
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "0 8px 8px 0",
+                    border: "1.5px solid #E5E7EB",
+                    borderLeft: "none",
+                    background: "#fff",
+                    fontSize: "18px",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#2B4C6D",
+                    fontWeight: 500,
+                  }}
+                >
+                  +
+                </button>
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
+        {/* Size chart modal */}
+        {showSizeChart && d.size_chart_url && (
+          <div
+            onClick={() => setShowSizeChart(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 500,
+              background: "rgba(0,0,0,0.7)",
+              backdropFilter: "blur(4px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "20px",
+            }}
+          >
+            <div
+              style={{ position: "relative", maxWidth: "500px", width: "100%" }}
+            >
+              <button
+                onClick={() => setShowSizeChart(false)}
+                style={{
+                  position: "absolute",
+                  top: "-14px",
+                  right: "-14px",
+                  zIndex: 2,
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "50%",
+                  background: "#fff",
+                  border: "none",
+                  fontSize: "18px",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                ×
+              </button>
+              <img
+                src={d.size_chart_url}
+                alt="Size chart"
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: "100%",
+                  borderRadius: "16px",
+                  display: "block",
+                }}
+              />
+            </div>
+          </div>
+        )}
         {/* CTA buttons */}
         <button
           onClick={async () => {
@@ -645,7 +790,9 @@ export default function ItemPage() {
               router.push("/auth");
               return;
             }
-            router.push(`/checkout?item=${d.id}`);
+            router.push(
+              `/checkout?item=${d.id}&qty=${quantity}&size=${selectedSize}`,
+            );
           }}
           style={{
             width: "100%",
@@ -664,7 +811,9 @@ export default function ItemPage() {
           onMouseEnter={(e) => (e.currentTarget.style.background = "#d97550")}
           onMouseLeave={(e) => (e.currentTarget.style.background = "#EB8861")}
         >
-          Buy now — {formatPrice ? formatPrice(d.price) : `₹${d.price}`}
+          Buy now — ₹{(Number(d.price) * quantity).toLocaleString("en-IN")}
+          {quantity > 1 &&
+            ` (${quantity} × ₹${Number(d.price).toLocaleString("en-IN")})`}
         </button>
 
         <button

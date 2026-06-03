@@ -30,10 +30,11 @@ export default function PublicProfilePage() {
 
       const { data: listings } = await supabase
         .from("items")
-        .select("id, title, price, images, is_fresh, is_sold")
+        .select("id, title, price, images, is_fresh, is_sold, listing_mode")
         .eq("seller_id", prof.id)
         .eq("is_removed", false)
         .eq("is_sold", false)
+        .eq("listing_mode", "individual")
         .order("listed_at", { ascending: false });
 
       setItems(listings || []);
